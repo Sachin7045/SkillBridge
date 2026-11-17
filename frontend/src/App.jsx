@@ -124,11 +124,15 @@ export default function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   
-  // Multi-palette theme state with persistent localStorage
-  const [currentThemeId, setCurrentThemeId] = useState(() => localStorage.getItem('skillbridge_theme_id') || 'teal');
+  // Multi-palette theme state with persistent localStorage (Enterprise Slate default)
+  const [currentThemeId, setCurrentThemeId] = useState(() => {
+    const saved = localStorage.getItem('skillbridge_theme_id');
+    return (saved && saved !== 'teal') ? saved : 'enterprise';
+  });
   const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('skillbridge_theme_id') || 'teal';
-    return getThemeById(saved).type;
+    const saved = localStorage.getItem('skillbridge_theme_id');
+    const themeId = (saved && saved !== 'teal') ? saved : 'enterprise';
+    return getThemeById(themeId).type;
   });
 
   // Application Data States
@@ -316,15 +320,16 @@ export default function App() {
     });
   };
 
-  // Quick Toggle between Light (Teal) and Dark (Midnight)
+  // Quick Toggle between Light (Enterprise) and Dark (Midnight)
   const handleToggleTheme = () => {
-    const nextThemeId = currentThemeId === 'teal' ? 'midnight' : 'teal';
+    const nextThemeId = (currentThemeId === 'enterprise' || currentThemeId === 'navy' || currentThemeId === 'minimalist') ? 'midnight' : 'enterprise';
     handleSelectTheme(nextThemeId);
   };
 
   // Apply saved theme on mount
   useEffect(() => {
-    const savedThemeId = localStorage.getItem('skillbridge_theme_id') || 'teal';
+    const saved = localStorage.getItem('skillbridge_theme_id');
+    const savedThemeId = (saved && saved !== 'teal') ? saved : 'enterprise';
     const themeObj = getThemeById(savedThemeId);
     setCurrentThemeId(savedThemeId);
     setTheme(themeObj.type);
@@ -641,7 +646,7 @@ export default function App() {
         backgroundColor: activeTheme.palette.bg,
         color: activeTheme.palette.text
       }}
-      className="min-h-screen flex selection:bg-[#006B83] selection:text-white transition-colors duration-200"
+      className="min-h-screen flex selection:bg-blue-600 selection:text-white transition-colors duration-200"
     >
       
       {/* Toast Feedback Manager */}

@@ -22,10 +22,11 @@ import {
   Search, 
   Building2, 
   Award,
-  CheckCircle2
+  CheckCircle2,
+  Palette
 } from 'lucide-react';
 import { formatUserDisplayName } from '../utils/userDisplay';
-import { getThemeById } from '../utils/themes';
+import { getThemeById, THEMES } from '../utils/themes';
 import { 
   ResponsiveContainer, 
   AreaChart, 
@@ -225,21 +226,27 @@ export default function OverviewDashboard({
       {/* ========================================================
           1. EXECUTIVE COMMAND HEADER (HERO BANNER)
       ======================================================== */}
-      <div className="rounded-2xl bg-slate-900 text-white p-6 sm:p-7 shadow-sm border border-slate-800 relative overflow-hidden">
+      <div 
+        className="rounded-2xl text-white p-6 sm:p-7 shadow-sm border relative overflow-hidden transition-all duration-300"
+        style={{
+          background: p.heroGrad || 'linear-gradient(135deg, #0F172A 0%, #1E293B 50%, #0F172A 100%)',
+          borderColor: activeTheme.type === 'dark' ? p.sidebarBorder : '#1E293B'
+        }}
+      >
         {/* Subtle executive highlight */}
-        <div className="absolute right-0 top-0 w-80 h-full bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute right-0 top-0 w-96 h-full bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           
           {/* Candidate Profile Info */}
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 mb-2.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-500/10 text-blue-300 border border-blue-500/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-500/15 text-blue-300 border border-blue-500/25">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
                 Senior Engineering Track
               </span>
               <span className="text-xs text-slate-500">•</span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-300/80">
                 Calibrated against FAANG & Enterprise Rubrics
               </span>
             </div>
@@ -253,25 +260,25 @@ export default function OverviewDashboard({
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   placeholder="Enter full name"
-                  className="px-3 py-1 rounded-lg bg-slate-800 border border-slate-700 text-white text-base font-semibold focus:outline-none focus:border-blue-500"
+                  className="px-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-white text-base font-semibold focus:outline-none focus:border-blue-500"
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition"
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition"
                 >
                   Save
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsEditingName(false)}
-                  className="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs transition"
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs transition"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </form>
             ) : (
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                   Welcome back, <span className="text-blue-400">{displayName}</span>
                 </h1>
                 <button
@@ -288,15 +295,15 @@ export default function OverviewDashboard({
             <h2 className="text-lg font-semibold text-slate-200 mt-1">
               Dream Big, Build Better Career
             </h2>
-            <p className="text-slate-400 text-xs sm:text-sm mt-0.5 leading-relaxed">
-              Let's accelerate your career journey with SkillBridge. Target Position: <span className="font-semibold text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700 text-xs">{role}</span>
+            <p className="text-slate-300/90 text-xs sm:text-sm mt-0.5 leading-relaxed">
+              Let's accelerate your career journey with SkillBridge. Target Position: <span className="font-semibold text-white bg-white/10 px-2 py-0.5 rounded border border-white/10 text-xs">{role}</span>
             </p>
 
             {/* Action Bar */}
             <div className="flex flex-wrap items-center gap-2.5 mt-5">
               <button
                 onClick={() => onNavigateTab('analyzer')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm hover:shadow-md hover:-translate-y-0.5"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>Run Full ATS Audit</span>
@@ -304,7 +311,7 @@ export default function OverviewDashboard({
 
               <button
                 onClick={onOpenUpload}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-slate-100 text-xs font-medium transition hover:-translate-y-0.5"
               >
                 <Upload className="w-3.5 h-3.5 text-blue-400" />
                 <span>Upload PDF / DOCX</span>
@@ -312,7 +319,7 @@ export default function OverviewDashboard({
 
               <button
                 onClick={() => onNavigateTab('interview')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-slate-100 text-xs font-medium transition hover:-translate-y-0.5"
               >
                 <Mic className="w-3.5 h-3.5 text-blue-400" />
                 <span>AI Mock Interview</span>
@@ -320,29 +327,86 @@ export default function OverviewDashboard({
 
               <button
                 onClick={() => onNavigateTab('matcher')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-slate-100 text-xs font-medium transition hover:-translate-y-0.5"
               >
                 <Search className="w-3.5 h-3.5 text-blue-400" />
                 <span>Explore Jobs</span>
               </button>
             </div>
+
+            {/* Quick Palette Switcher Row */}
+            <div className="flex flex-wrap items-center gap-2 mt-4 pt-3.5 border-t border-white/10">
+              <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5 mr-1">
+                <Palette className="w-3.5 h-3.5 text-blue-400" />
+                <span>Color Palette:</span>
+              </span>
+              {THEMES.map((t) => {
+                const isActive = t.id === currentThemeId;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => onSelectTheme(t.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium transition ${
+                      isActive
+                        ? 'bg-blue-600 text-white font-semibold shadow-xs ring-1 ring-blue-400'
+                        : 'bg-white/10 hover:bg-white/15 text-slate-200 border border-white/10'
+                    }`}
+                    title={t.desc}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full border border-white/20 shrink-0"
+                      style={{ backgroundColor: t.previewColors[1] }}
+                    />
+                    <span>{t.name}</span>
+                    {isActive && <Check className="w-3 h-3 text-white ml-0.5" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Right Telemetry Dial & Status Widget */}
-          <div className="flex flex-col sm:flex-row lg:flex-col items-center justify-center shrink-0 p-4 rounded-xl bg-slate-800/80 border border-slate-700/80 min-w-[210px]">
-            <div className="text-center">
-              <div className="text-[10px] uppercase font-semibold tracking-wider text-slate-400 mb-1">
+          <div className="flex flex-col items-center justify-center shrink-0 p-5 rounded-2xl bg-white/5 border border-white/10 min-w-[220px] shadow-sm backdrop-blur-sm">
+            <div className="relative w-24 h-24 flex items-center justify-center">
+              <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  stroke="#334155"
+                  strokeWidth="7"
+                  fill="transparent"
+                />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  stroke="#3B82F6"
+                  strokeWidth="7"
+                  strokeDasharray="251.2"
+                  strokeDashoffset={251.2 - (251.2 * atsScore) / 100}
+                  strokeLinecap="round"
+                  fill="transparent"
+                  className="transition-all duration-700 ease-out"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-2xl font-black text-white tracking-tight leading-none">{atsScore}</span>
+                <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider mt-0.5">/ 100</span>
+              </div>
+            </div>
+
+            <div className="text-center mt-2.5">
+              <div className="text-[10px] uppercase font-bold tracking-wider text-slate-300">
                 ATS Calibration Index
               </div>
-              <div className="text-3xl font-extrabold text-white tracking-tight">
-                {atsScore}<span className="text-sm font-normal text-slate-400">/100</span>
-              </div>
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-400 mt-2 border border-emerald-500/20">
-                <CheckCircle2 className="w-3 h-3" />
+              <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 mt-1.5 border border-emerald-500/25">
+                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                 <span>Top 5% Candidate Pool</span>
               </div>
-              <div className="text-[11px] text-slate-400 mt-1.5">
-                {totalSkillsCount} Verified Competencies
+              <div className="text-[11px] text-slate-400 mt-1.5 flex items-center justify-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span>{totalSkillsCount} Verified Competencies</span>
               </div>
             </div>
           </div>
@@ -358,101 +422,116 @@ export default function OverviewDashboard({
         {/* CARD 1: Resume Analysis Score */}
         <div 
           onClick={() => onNavigateTab('analyzer')}
-          className="rounded-xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition cursor-pointer shadow-2xs group flex flex-col justify-between"
+          className="rounded-xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700/60 transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-md hover:-translate-y-0.5 group flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-              Resume Analysis Score
-            </span>
-            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/40 flex items-center justify-center">
+                <FileText className="w-4 h-4" />
+              </div>
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                Resume Score
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1">
               <TrendingUp className="w-3 h-3" />
               <span>+14% mo</span>
             </span>
           </div>
 
           <div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <div className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               {resumeScore} <span className="text-xs font-normal text-slate-400">/ 100</span>
             </div>
           </div>
 
           {/* Mini Sparkline Chart */}
-          <div className="h-8 w-full mt-2">
+          <div className="h-9 w-full mt-2">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={sparklineData}>
-                <Area type="monotone" dataKey="v" stroke="#2563EB" strokeWidth={2} fill="#2563EB" fillOpacity={0.08} isAnimationActive={false} />
+                <Area type="monotone" dataKey="v" stroke="#2563EB" strokeWidth={2} fill="#2563EB" fillOpacity={0.12} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
 
           <div className="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
             <span>Section Architecture</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-300">20 / 20</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-300">20 / 20 Verified</span>
           </div>
         </div>
 
         {/* CARD 2: ATS Compatibility */}
         <div 
           onClick={() => onNavigateTab('ats')}
-          className="rounded-xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition cursor-pointer shadow-2xs group flex flex-col justify-between"
+          className="rounded-xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700/60 transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-md hover:-translate-y-0.5 group flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-              ATS Compatibility
-            </span>
-            <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                ATS Compatibility
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1">
               <TrendingUp className="w-3 h-3" />
               <span>+8% trend</span>
             </span>
           </div>
 
           <div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <div className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               {atsScore}% <span className="text-xs font-normal text-slate-400">passing rate</span>
             </div>
           </div>
 
           {/* Mini Sparkline Chart */}
-          <div className="h-8 w-full mt-2">
+          <div className="h-9 w-full mt-2">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={sparklineData}>
-                <Area type="monotone" dataKey="v" stroke="#10B981" strokeWidth={2} fill="#10B981" fillOpacity={0.08} isAnimationActive={false} />
+                <Area type="monotone" dataKey="v" stroke="#10B981" strokeWidth={2} fill="#10B981" fillOpacity={0.12} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
 
           <div className="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
             <span>Machine Parsing</span>
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400">Greenhouse Safe</span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">Greenhouse Ready</span>
           </div>
         </div>
 
         {/* CARD 3: Job Match Rate */}
         <div 
           onClick={() => onNavigateTab('matcher')}
-          className="rounded-xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition cursor-pointer shadow-2xs group flex flex-col justify-between"
+          className="rounded-xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700/60 transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-md hover:-translate-y-0.5 group flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-              Job Match Rate
-            </span>
-            <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded border border-blue-200/60 dark:border-blue-800/40 flex items-center gap-1">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/40 flex items-center justify-center">
+                <Briefcase className="w-4 h-4" />
+              </div>
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                Job Match Rate
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-md border border-indigo-200/60 dark:border-indigo-800/40 flex items-center gap-1">
               <TrendingUp className="w-3 h-3" />
               <span>+18% fit</span>
             </span>
           </div>
 
           <div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <div className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               {jobMatchRate}% <span className="text-xs font-normal text-slate-400">relevance</span>
             </div>
           </div>
 
           {/* Mini Sparkline Chart */}
-          <div className="h-8 w-full mt-2">
+          <div className="h-9 w-full mt-2">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={sparklineData}>
-                <Area type="monotone" dataKey="v" stroke="#0284C7" strokeWidth={2} fill="#0284C7" fillOpacity={0.08} isAnimationActive={false} />
+                <Area type="monotone" dataKey="v" stroke="#6366F1" strokeWidth={2} fill="#6366F1" fillOpacity={0.12} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -466,29 +545,34 @@ export default function OverviewDashboard({
         {/* CARD 4: Career Progress */}
         <div 
           onClick={() => onNavigateTab('roadmap')}
-          className="rounded-xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition cursor-pointer shadow-2xs group flex flex-col justify-between"
+          className="rounded-xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700/60 transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-md hover:-translate-y-0.5 group flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-              Career Progress
-            </span>
-            <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200/60 dark:border-amber-800/40 flex items-center gap-1">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/40 flex items-center justify-center">
+                <Trophy className="w-4 h-4" />
+              </div>
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
+                Career Progress
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-800/40 flex items-center gap-1">
               <Trophy className="w-3 h-3" />
               <span>Milestone 4</span>
             </span>
           </div>
 
           <div>
-            <div className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <div className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               {careerProgress}% <span className="text-xs font-normal text-slate-400">growth</span>
             </div>
           </div>
 
           {/* Mini Sparkline Chart */}
-          <div className="h-8 w-full mt-2">
+          <div className="h-9 w-full mt-2">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={sparklineData}>
-                <Area type="monotone" dataKey="v" stroke="#D97706" strokeWidth={2} fill="#D97706" fillOpacity={0.08} isAnimationActive={false} />
+                <Area type="monotone" dataKey="v" stroke="#D97706" strokeWidth={2} fill="#D97706" fillOpacity={0.12} isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>

@@ -120,7 +120,7 @@ const DEFAULT_APPLICATIONS = [
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('landing');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   
@@ -620,7 +620,9 @@ export default function App() {
   if (activeTab === 'landing') {
     return (
       <SkillBridgeLanding 
+        currentUser={currentUser}
         onLaunchApp={() => setActiveTab('overview')} 
+        onAnalyzeResume={() => setActiveTab('analyzer')}
         onOpenTab={(tabId) => setActiveTab(tabId)} 
       />
     );

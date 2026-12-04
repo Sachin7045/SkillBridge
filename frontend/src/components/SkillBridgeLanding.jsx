@@ -1,784 +1,961 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import '../recordLabel.css';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Sparkles,
+  ArrowRight,
+  FileSearch,
+  ShieldCheck,
+  LayoutTemplate,
+  Target,
+  Radar as RadarIcon,
+  TrendingUp,
+  Upload,
+  Cpu,
+  BarChart3,
+  Rocket,
+  Menu,
+  X,
+  LogIn,
+  Github,
+  Mail,
+  ExternalLink,
+  CheckCircle2,
+  ChevronRight,
+  LayoutDashboard
+} from 'lucide-react';
+import HeroOrbital3D from './landing/HeroOrbital3D';
+import DashboardPreview from './landing/DashboardPreview';
+import CareerGrowthSection from './landing/CareerGrowthSection';
 
-// SkillBridge Core Capabilities & Modules (Coherent with SkillBridge Intelligence platform)
-const MODULE_DECKS = [
+const FEATURES = [
   {
-    code: 'SB-01',
-    category: 'RESUME VISUALIZATION',
-    title: 'DYNAMIC CANVAS & TAXONOMY',
-    format: 'Real-time Live Render / JSON / PDF',
-    badge: 'CORE ENGINE',
-    accent: '#E8913C',
-    img: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1000&q=80',
-    summary: 'High-density visual breakdown of technical competencies, work history, and verified project trajectories.',
-    features: ['Taxonomy Extraction', 'Experience Density Graph', 'Verified Credentials', 'Export-Ready PDF'],
-    actionTab: 'visualizer'
+    id: 'analyzer',
+    title: 'AI Resume Analyzer',
+    desc: 'Analyze your resume and identify strengths, weaknesses, and improvement areas with deterministic section-by-section scoring.',
+    icon: FileSearch,
+    tag: 'Diagnostic Engine',
+    accent: 'from-[#6C3BFF] to-[#8B5CF6]'
   },
   {
-    code: 'SB-02',
-    category: 'ATS & JD ANALYZER',
-    title: 'ALGORITHMIC FIT & KEYWORDS',
-    format: 'Heuristic Matching / Role Calibration',
-    badge: 'DIAGNOSTIC',
-    accent: '#2E6B72',
-    img: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=1000&q=80',
-    summary: 'Scans your resume against real-world job taxonomy to detect missing skill gaps, power verbs, and ATS parsing pitfalls.',
-    features: ['ATS Keyword Density', 'Weak Verb Replacement', 'Gap Analysis', 'Role Weighting Score'],
-    actionTab: 'analyzer'
+    id: 'ats',
+    title: 'ATS Score Checker',
+    desc: 'Evaluate your resume compatibility using a transparent 100-point scoring system built around real hiring rubrics.',
+    icon: ShieldCheck,
+    tag: 'Transparent Scoring',
+    accent: 'from-[#8B5CF6] to-[#22D3EE]'
   },
   {
-    code: 'SB-03',
-    category: 'MOCK INTERVIEWER',
-    title: 'GEMINI AI REASONING AGENT',
-    format: 'Adaptive Questions / Real-Time Evaluation',
-    badge: 'INTELLIGENCE',
-    accent: '#EDE7DC',
-    img: 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1000&q=80',
-    summary: 'Generates role-tailored technical & behavioral interview prompts based on your actual resume bullets with instant grading.',
-    features: ['Contextual Prompts', 'STAR-Method Scoring', 'Follow-up Inquiries', 'Voice Transcription'],
-    actionTab: 'interview'
+    id: 'visualizer',
+    title: 'AI Resume Visualizer',
+    desc: 'Convert your resume into modern professional visual templates with live editing, keyword highlights, and instant PDF export.',
+    icon: LayoutTemplate,
+    tag: 'Live Studio',
+    accent: 'from-[#A855F7] to-[#6C3BFF]'
   },
   {
-    code: 'SB-04',
-    category: 'SKILL ROADMAP',
-    title: 'TRANSITION BRIDGES & PATHWAYS',
-    format: 'Structured Learning Milestones',
-    badge: 'STRATEGY',
-    accent: '#E8913C',
-    img: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1000&q=80',
-    summary: 'Synthesizes targeted curriculum milestones to transition your current skillset into desired target senior roles.',
-    features: ['Step-by-step Milestones', 'Resource Linkage', 'Prerequisite Tracking', 'Role Benchmarks'],
-    actionTab: 'roadmap'
+    id: 'matcher',
+    title: 'Job Description Matcher',
+    desc: 'Compare your resume directly against target job descriptions to extract critical keywords and uncover missing skills.',
+    icon: Target,
+    tag: 'JD Alignment',
+    accent: 'from-[#6C3BFF] to-[#22D3EE]'
   },
   {
-    code: 'SB-05',
-    category: 'STAR BULLET OPTIMIZER',
-    title: 'IMPACT & POWER METRICS',
-    format: 'Action-Context-Result Engine',
-    badge: 'OPTIMIZATION',
-    accent: '#2E6B72',
-    img: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1000&q=80',
-    summary: 'Rewrites weak, passive resume bullet points into measurable, high-impact achievements that command attention.',
-    features: ['Measurable Outcomes', 'Active Verbs', 'Quantified Metrics', 'Instant Suggestions'],
-    actionTab: 'bullet'
+    id: 'overview',
+    title: 'Competency Radar Chart',
+    desc: 'Visualize your technical languages, frameworks, databases, cloud, DevOps, and architecture coverage against senior benchmarks.',
+    icon: RadarIcon,
+    tag: 'Skill Mapping',
+    accent: 'from-[#8B5CF6] to-[#A855F7]'
+  },
+  {
+    id: 'roadmap',
+    title: 'Career Growth Insights',
+    desc: 'Discover skill gaps and receive personalized, phased career roadmaps and STAR-method accomplishment optimizations.',
+    icon: TrendingUp,
+    tag: 'Growth Strategy',
+    accent: 'from-[#A855F7] to-[#22D3EE]'
   }
 ];
 
-// Architectural Pillars / Roster
-const PILLARS = [
-  { code: '[01]', name: 'ATS PARSING ENGINE', focus: 'HEURISTIC KEYWORD EXTRACTION & TAXONOMY', spec: '100% CLIENT-SIDE', status: 'ACTIVE' },
-  { code: '[02]', name: 'GOOGLE GEMINI ADAPTER', focus: 'SEMANTIC INTERVIEW & BULLET RECONSTRUCTION', spec: 'LLM 2.5 FLASH', status: 'READY' },
-  { code: '[03]', name: 'MULTI-FORMAT PARSER', focus: 'PDF-PARSE & MAMMOTH DOCX EXTRACTORS', spec: 'STREAMING BUFFER', status: 'ONLINE' },
-  { code: '[04]', name: 'STAR FORMULATION MATRIX', focus: 'SITUATION-TASK-ACTION-RESULT AUDIT', spec: 'VERIFIED LOGIC', status: 'OPTIMIZED' },
-  { code: '[05]', name: 'TAXONOMY DATABASE', focus: 'ROLE KEYWORDS ACROSS 12+ TECH SPECIALIZATIONS', spec: '500+ BENCHMARKS', status: 'CALIBRATED' }
+const HOW_IT_WORKS = [
+  {
+    step: '01',
+    title: 'Upload Your Resume',
+    desc: 'Drop a PDF, DOCX, or JSON resume—processed safely in temporary memory without permanent third-party leakage.',
+    icon: Upload
+  },
+  {
+    step: '02',
+    title: 'AI Analyzes Your Skills',
+    desc: 'Extracts technical stacks, seniority signals, quantified achievements, and active engineering verbs automatically.',
+    icon: Cpu
+  },
+  {
+    step: '03',
+    title: 'Discover Your ATS Score & Skill Gaps',
+    desc: 'See exact sub-scores across formatting, keyword alignment, metrics density, and missing target skills.',
+    icon: BarChart3
+  },
+  {
+    step: '04',
+    title: 'Improve Your Resume & Accelerate Your Career',
+    desc: 'Rewrite bullets with STAR precision, tailor cover letters, run mock interviews, and export interview-ready resumes.',
+    icon: Rocket
+  }
 ];
 
-// Intelligence Benchmarks / Specifications Table
-const BENCHMARKS = [
-  { category: 'ATS COMPLIANCE', target: 'PARSING FIDELITY', standard: 'Zero-drop structured text tokenization across columns', status: 'OPTIMAL' },
-  { category: 'AI MOCK INTERVIEWS', target: 'GEMINI FLASH EVALUATION', standard: 'Real-time multi-dimensional scoring on relevance & clarity', standardNote: 'Under 1.2s latency', status: 'CALIBRATED' },
-  { category: 'STAR OPTIMIZATION', target: 'BULLET ENHANCEMENT', standard: 'Automated weak-verb detection & impact quantification', status: 'ACCELERATED' },
-  { category: 'ROADMAP GENERATION', target: 'GAP RESOLUTION', standard: 'Personalized step-by-step technical milestone pathways', status: 'VERIFIED' },
-  { category: 'DATA PRIVACY', target: 'MEMORY RESIDENCY', standard: 'All uploads parsed in temporary memory buffers without storage', status: 'ENFORCED' }
-];
+/**
+ * Lightweight floating purple particle backdrop canvas
+ */
+function PurpleParticlesCanvas() {
+  const canvasRef = useRef(null);
 
-export default function SkillBridgeLanding({ onLaunchApp, onOpenTab }) {
-  // --- Portal Hero Scroll Progress State ---
-  const heroRef = useRef(null);
-  const [scrollProgress, setScrollProgress] = useState(0); // 0 = closed, 1 = fully open
-
-  // --- Card Deck State ---
-  const [deck, setDeck] = useState(MODULE_DECKS);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState(false);
-  const [throwDirection, setThrowDirection] = useState(null); // 'left' | 'right' | null
-  const dragStartRef = useRef({ x: 0, y: 0 });
-  const deckRef = useRef(null);
-
-  // Scroll tracking for Portal Hero (strictly driven by scroll position)
   useEffect(() => {
-    const handleScroll = () => {
-      if (!heroRef.current) return;
-      const rect = heroRef.current.getBoundingClientRect();
-      const heroHeight = heroRef.current.offsetHeight;
-      const windowHeight = window.innerHeight;
-      
-      const scrolled = -rect.top;
-      const totalScrollable = heroHeight - windowHeight;
-      const progress = Math.min(Math.max(scrolled / totalScrollable, 0), 1);
-      
-      setScrollProgress(progress);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let animId;
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const particles = Array.from({ length: 36 }, (_, i) => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: (Math.random() - 0.5) * 0.25 - 0.08,
+      r: Math.random() * 1.8 + 0.8,
+      color: i % 4 === 0 ? 'rgba(34, 211, 238, 0.35)' : 'rgba(168, 85, 247, 0.35)'
+    }));
+
+    const draw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0) p.x = canvas.width;
+        if (p.x > canvas.width) p.x = 0;
+        if (p.y < 0) p.y = canvas.height;
+        if (p.y > canvas.height) p.y = 0;
+
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      animId = requestAnimationFrame(draw);
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    draw();
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', resize);
+    };
   }, []);
 
-  // Card deck controls
-  const handleThrow = useCallback((direction) => {
-    setThrowDirection(direction);
-    setTimeout(() => {
-      setDeck(prev => {
-        const [first, ...rest] = prev;
-        return [...rest, first];
-      });
-      setThrowDirection(null);
-      setDragOffset({ x: 0, y: 0 });
-    }, 280);
-  }, []);
+  return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-0 opacity-75" />;
+}
 
-  // Pointer drag handlers
-  const onPointerDown = (e) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    setIsDragging(true);
-    dragStartRef.current = { x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
+/**
+ * 3D Interactive Tilt Feature Card
+ */
+function FeatureTiltCard({ feature, index, onSelect }) {
+  const cardRef = useRef(null);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  const Icon = feature.icon;
+
+  const handleMove = (e) => {
+    if (!cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -y * 10, ry: x * 10 });
   };
-
-  const onPointerMove = (e) => {
-    if (!isDragging) return;
-    const dx = e.clientX - dragStartRef.current.x;
-    const dy = (e.clientY - dragStartRef.current.y) * 0.3; // dampened Y movement
-    setDragOffset({ x: dx, y: dy });
-  };
-
-  const onPointerUp = (e) => {
-    if (!isDragging) return;
-    setIsDragging(false);
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-    const threshold = 55; // roughly 1/10th deck width
-    if (dragOffset.x > threshold) {
-      handleThrow('right');
-    } else if (dragOffset.x < -threshold) {
-      handleThrow('left');
-    } else {
-      setDragOffset({ x: 0, y: 0 });
-    }
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      handleThrow('right');
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      handleThrow('left');
-    }
-  };
-
-  // Calculate motion variables based strictly on scrollProgress [0 to 1]
-  const panelTranslatePercent = scrollProgress * 105;
-  const titleScale = 1 + scrollProgress * 0.22;
-  const letterSpacing = -0.02 - (scrollProgress * 0.04);
-  const spanTranslateX = scrollProgress * 85;
-  const imageScale = 1.25 - (scrollProgress * 0.25);
-  const duotoneOpacity = scrollProgress * 0.42;
-  const dotOffset = scrollProgress * 180;
-  const statementRotation = scrollProgress * 120;
-  const statementDrift = scrollProgress * 60;
 
   return (
-    <div className="portal-container min-h-screen text-[#EDE7DC] selection:bg-[#E8913C] selection:text-[#0A0C0E]">
-      
+    <motion.div
+      ref={cardRef}
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.45, delay: index * 0.06 }}
+      onMouseMove={handleMove}
+      onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
+      animate={{ rotateX: tilt.rx, rotateY: tilt.ry }}
+      onClick={() => onSelect(feature.id)}
+      style={{ transformStyle: 'preserve-3d', perspective: '900px' }}
+      className="group relative rounded-3xl p-[1px] bg-gradient-to-br from-[#8B5CF6]/30 via-white/10 to-[#22D3EE]/20 hover:from-[#A855F7] hover:via-[#6C3BFF] hover:to-[#22D3EE] transition-all duration-300 cursor-pointer shadow-[0_12px_40px_rgba(11,7,24,0.6)]"
+    >
+      <div className="h-full rounded-[23px] bg-[#151026]/90 backdrop-blur-xl p-6 flex flex-col justify-between relative overflow-hidden">
+        {/* Subtle Hover Halo */}
+        <div className="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-[#8B5CF6]/10 group-hover:bg-[#A855F7]/25 blur-2xl transition-all duration-300 pointer-events-none" />
+
+        <div>
+          <div className="flex items-center justify-between mb-5">
+            <div
+              className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${feature.accent} p-[1px] shadow-lg shadow-[#6C3BFF]/30 group-hover:scale-105 transition-transform`}
+            >
+              <div className="w-full h-full rounded-[15px] bg-[#0B0718]/80 flex items-center justify-center">
+                <Icon className="w-5 h-5 text-[#EDE9FE] group-hover:text-[#22D3EE] transition-colors" />
+              </div>
+            </div>
+
+            <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#6C3BFF]/20 border border-[#8B5CF6]/35 text-[#EDE9FE]">
+              {feature.tag}
+            </span>
+          </div>
+
+          <h3 className="text-lg font-bold text-white tracking-tight group-hover:text-[#EDE9FE] transition">
+            {feature.title}
+          </h3>
+          <p className="mt-2.5 text-xs sm:text-sm text-[#EDE9FE]/70 leading-relaxed">
+            {feature.desc}
+          </p>
+        </div>
+
+        <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs font-semibold text-[#A855F7] group-hover:text-[#22D3EE] transition-colors">
+          <span>Open Module</span>
+          <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+export default function SkillBridgeLanding({
+  onLaunchApp,
+  onOpenTab,
+  onAnalyzeResume,
+  currentUser = null
+}) {
+  const [activeNav, setActiveNav] = useState('home');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mousePos, setMousePos] = useState({ x: -500, y: -500 });
+  const [activeStep, setActiveStep] = useState(0);
+  const [infoModal, setInfoModal] = useState(null); // 'privacy' | 'resources' | 'about' | null
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  // Track scroll for sticky glassmorphic navbar + active nav highlight
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 24);
+      const sections = [
+        { id: 'home', el: document.getElementById('home') },
+        { id: 'features', el: document.getElementById('features') },
+        { id: 'how-it-works', el: document.getElementById('how-it-works') },
+        { id: 'insights', el: document.getElementById('insights') }
+      ];
+      const offset = window.scrollY + 140;
+      for (let i = sections.length - 1; i >= 0; i--) {
+        const s = sections[i];
+        if (s.el && s.el.offsetTop <= offset) {
+          setActiveNav(s.id);
+          break;
+        }
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Subtle step cycle for How It Works when user isn't hovering
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveStep((prev) => (prev + 1) % HOW_IT_WORKS.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleMouseMove = (e) => {
+    setMousePos({ x: e.clientX, y: e.clientY });
+  };
+
+  const scrollToSection = (id) => {
+    setMobileMenuOpen(false);
+    setActiveNav(id);
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleAnalyzeClick = () => {
+    if (onAnalyzeResume) {
+      onAnalyzeResume();
+    } else if (onOpenTab) {
+      onOpenTab('analyzer');
+    } else if (onLaunchApp) {
+      onLaunchApp();
+    }
+  };
+
+  const handleExploreClick = () => {
+    if (onLaunchApp) {
+      onLaunchApp();
+    } else if (onOpenTab) {
+      onOpenTab('overview');
+    }
+  };
+
+  const handleOpenModule = (tabId) => {
+    if (onOpenTab) {
+      onOpenTab(tabId);
+    } else if (onLaunchApp) {
+      onLaunchApp();
+    }
+  };
+
+  return (
+    <div
+      onMouseMove={handleMouseMove}
+      className="relative min-h-screen bg-[#0B0718] text-white font-sans overflow-x-hidden selection:bg-[#6C3BFF] selection:text-white"
+    >
+      {/* Background Animated Gradient Mesh + Floating Particles */}
+      <div className="fixed inset-0 pointer-events-none z-0">
+        <div
+          className="absolute -top-40 -left-32 w-[540px] h-[540px] rounded-full bg-[#6C3BFF]/20 blur-[140px]"
+        />
+        <div
+          className="absolute top-1/3 -right-32 w-[480px] h-[480px] rounded-full bg-[#A855F7]/15 blur-[150px]"
+        />
+        <div
+          className="absolute bottom-0 left-1/3 w-[420px] h-[420px] rounded-full bg-[#22D3EE]/10 blur-[140px]"
+        />
+        {/* Subtle Architectural Grid */}
+        <div
+          className="absolute inset-0 opacity-[0.04]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #8B5CF6 1px, transparent 1px), linear-gradient(to bottom, #8B5CF6 1px, transparent 1px)',
+            backgroundSize: '56px 56px'
+          }}
+        />
+      </div>
+
+      {/* Mouse-Following Ambient Purple Glow */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 transition-opacity duration-300 hidden md:block"
+        style={{
+          background: `radial-gradient(460px circle at ${mousePos.x}px ${mousePos.y}px, rgba(139, 92, 246, 0.14), transparent 70%)`
+        }}
+      />
+
+      <PurpleParticlesCanvas />
+
       {/* ========================================================
-          1. NAVIGATION (Fixed 58px bar, 14px backdrop blur)
+          1. STICKY TRANSPARENT GLASSMORPHIC NAVBAR
          ======================================================== */}
-      <nav className="fixed top-0 left-0 right-0 h-[58px] z-50 bg-[#0A0C0E]/80 backdrop-blur-[14px] border-b border-[rgba(237,231,220,0.13)] px-6 lg:px-12 flex items-center justify-between">
-        
-        {/* Wordmark with trailing amber period */}
-        <div className="flex items-center gap-3">
-          <a href="#portal" className="font-syne font-bold text-[15px] tracking-[-0.02em] text-[#EDE7DC] hover:opacity-90 flex items-center">
-            <span>SKILLBRIDGE</span>
-            <span className="text-[#E8913C] ml-[1px]">.</span>
-          </a>
-          <span className="text-[10px] tracking-[0.14em] text-[#6C7378] uppercase hidden sm:inline-block border-l border-[rgba(237,231,220,0.13)] pl-3">
-            CAREER INTELLIGENCE PLATFORM
-          </span>
-        </div>
-
-        {/* Center links: uppercase at 10.5px, turn amber on hover */}
-        <div className="flex items-center gap-6 md:gap-9 text-[10.5px] uppercase tracking-[0.15em] font-sora font-semibold">
-          <a href="#statement" className="text-[#9EA5A8] hover:text-[#E8913C] transition-colors">Manifesto</a>
-          <a href="#modules" className="text-[#9EA5A8] hover:text-[#E8913C] transition-colors">Modules</a>
-          <a href="#architecture" className="text-[#9EA5A8] hover:text-[#E8913C] transition-colors">Architecture</a>
-          <a href="#benchmarks" className="text-[#9EA5A8] hover:text-[#E8913C] transition-colors">Benchmarks</a>
-        </div>
-
-        {/* Right pill buttons: Direct launch & Sign In */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => onOpenTab ? onOpenTab('login') : (onLaunchApp ? onLaunchApp() : null)}
-            className="text-[10.5px] uppercase tracking-[0.14em] font-sora font-semibold px-3 py-1.5 text-[#EDE7DC] hover:text-[#E8913C] transition-colors"
-          >
-            Sign In
-          </button>
-          <button
-            onClick={() => onLaunchApp ? onLaunchApp() : (onOpenTab ? onOpenTab('visualizer') : null)}
-            className="text-[10.5px] uppercase tracking-[0.14em] font-sora font-semibold px-4 py-2 rounded-full border border-[rgba(237,231,220,0.2)] text-[#EDE7DC] hover:border-[#E8913C] hover:text-[#E8913C] transition-all duration-200"
-          >
-            Launch Studio →
-          </button>
-        </div>
-      </nav>
-
-      {/* ========================================================
-          2. PORTAL HERO (2.5 Viewports tall, sticky stage)
-         ======================================================== */}
-      <section 
-        id="portal" 
-        ref={heroRef} 
-        className="relative h-[250vh] w-full"
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+          isScrolled
+            ? 'bg-[#0B0718]/80 backdrop-blur-xl border-b border-[#8B5CF6]/25 shadow-[0_8px_32px_rgba(11,7,24,0.7)]'
+            : 'bg-transparent border-b border-transparent'
+        }`}
       >
-        <div className="sticky top-0 h-screen w-full overflow-hidden isolate bg-[#0A0C0E]">
-          
-          {/* Layer 1 (Back): Full-bleed image starting overscaled and settling down */}
-          <div 
-            className="absolute inset-0 w-full h-full will-change-transform"
-            style={{
-              transform: `scale(${imageScale})`,
-              transition: 'transform 0.05s linear'
-            }}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-4">
+          {/* Logo */}
+          <button
+            onClick={() => scrollToSection('home')}
+            className="flex items-center gap-2.5 group focus:outline-none"
           >
-            <img 
-              src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=2400&q=85" 
-              alt="SkillBridge Neural Architecture" 
-              className="w-full h-full object-cover object-center grayscale contrast-125"
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6C3BFF] via-[#8B5CF6] to-[#22D3EE] p-[1.5px] shadow-[0_0_20px_rgba(108,59,255,0.5)] group-hover:shadow-[0_0_28px_rgba(168,85,247,0.7)] transition-shadow">
+              <div className="w-full h-full rounded-[10.5px] bg-[#0B0718]/85 flex items-center justify-center">
+                <Sparkles className="w-4 h-4 text-[#EDE9FE]" />
+              </div>
+            </div>
+            <div className="text-left">
+              <div className="font-syne font-extrabold text-base sm:text-lg tracking-tight text-white flex items-center gap-1">
+                <span>Skill</span>
+                <span className="bg-gradient-to-r from-[#A855F7] to-[#22D3EE] bg-clip-text text-transparent">
+                  Bridge
+                </span>
+              </div>
+              <div className="text-[9px] uppercase tracking-[0.18em] text-[#EDE9FE]/55 hidden sm:block">
+                Career Intelligence
+              </div>
+            </div>
+          </button>
+
+          {/* Desktop Navigation Links */}
+          <nav className="hidden lg:flex items-center gap-1 bg-[#151026]/70 backdrop-blur-md px-2 py-1.5 rounded-full border border-[#8B5CF6]/25">
+            {[
+              { id: 'home', label: 'Home', action: () => scrollToSection('home') },
+              { id: 'features', label: 'Features', action: () => scrollToSection('features') },
+              { id: 'how-it-works', label: 'How It Works', action: () => scrollToSection('how-it-works') },
+              { id: 'analyzer', label: 'AI Resume Analyzer', action: handleAnalyzeClick },
+              { id: 'insights', label: 'Career Insights', action: () => scrollToSection('insights') }
+            ].map((item) => {
+              const isActive = activeNav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={item.action}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'bg-[#6C3BFF]/30 text-white border border-[#8B5CF6]/50 shadow-[0_0_16px_rgba(108,59,255,0.35)]'
+                      : 'text-[#EDE9FE]/75 hover:text-white hover:bg-[#8B5CF6]/15 hover:shadow-[0_0_14px_rgba(168,85,247,0.25)] border border-transparent'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right CTA Buttons */}
+          <div className="hidden md:flex items-center gap-2.5">
+            <button
+              onClick={() => handleOpenModule('login')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-[#EDE9FE] hover:text-white hover:bg-white/10 border border-white/10 hover:border-[#8B5CF6]/50 transition"
+            >
+              <LogIn className="w-3.5 h-3.5 text-[#A855F7]" />
+              <span>{currentUser ? currentUser.name?.split(' ')[0] || 'Account' : 'Login'}</span>
+            </button>
+
+            <button
+              onClick={handleExploreClick}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#6C3BFF] via-[#8B5CF6] to-[#A855F7] hover:brightness-110 shadow-[0_0_24px_rgba(108,59,255,0.5)] hover:shadow-[0_0_32px_rgba(168,85,247,0.7)] transition-all"
+            >
+              {currentUser ? (
+                <>
+                  <LayoutDashboard className="w-3.5 h-3.5" />
+                  <span>Open Dashboard</span>
+                </>
+              ) : (
+                <>
+                  <span>Get Started</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Mobile Menu Toggle */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="lg:hidden p-2 rounded-xl bg-[#151026]/80 border border-[#8B5CF6]/35 text-[#EDE9FE] hover:text-white transition"
+            aria-label="Toggle Menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {/* Responsive Mobile Dropdown */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="lg:hidden bg-[#0B0718]/95 backdrop-blur-2xl border-b border-[#8B5CF6]/30 overflow-hidden"
+            >
+              <div className="px-4 py-4 space-y-2">
+                {[
+                  { label: 'Home', action: () => scrollToSection('home') },
+                  { label: 'Features', action: () => scrollToSection('features') },
+                  { label: 'How It Works', action: () => scrollToSection('how-it-works') },
+                  { label: 'AI Resume Analyzer', action: handleAnalyzeClick },
+                  { label: 'Career Insights', action: () => scrollToSection('insights') }
+                ].map((link) => (
+                  <button
+                    key={link.label}
+                    onClick={link.action}
+                    className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-[#EDE9FE]/85 hover:text-white hover:bg-[#6C3BFF]/20 transition"
+                  >
+                    {link.label}
+                  </button>
+                ))}
+
+                <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2.5">
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleOpenModule('login');
+                    }}
+                    className="px-4 py-2.5 rounded-xl border border-[#8B5CF6]/40 text-xs font-semibold text-[#EDE9FE] text-center"
+                  >
+                    {currentUser ? 'Profile' : 'Login'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleExploreClick();
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#6C3BFF] to-[#A855F7] text-xs font-bold text-white text-center shadow-lg shadow-[#6C3BFF]/30"
+                  >
+                    Get Started
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
+
+      {/* ========================================================
+          2. HERO SECTION WITH 360° 3D ORBITAL AI VISUALIZATION
+         ======================================================== */}
+      <section
+        id="home"
+        className="relative z-10 pt-28 sm:pt-32 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          {/* Left Hero Copy & CTAs */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="lg:col-span-6 space-y-6 text-center lg:text-left"
+          >
+            {/* Animated Badge */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.45 }}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#151026]/90 border border-[#8B5CF6]/45 shadow-[0_0_24px_rgba(108,59,255,0.3)] mx-auto lg:mx-0"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#22D3EE] animate-ping" />
+              <Sparkles className="w-3.5 h-3.5 text-[#A855F7]" />
+              <span className="text-xs font-semibold tracking-wide text-[#EDE9FE]">
+                AI-Powered Career Intelligence
+              </span>
+            </motion.div>
+
+            {/* Large Headline */}
+            <h1 className="font-syne text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-white leading-[1.08]">
+              Build Your Future.{' '}
+              <span className="block mt-1 bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#22D3EE] bg-clip-text text-transparent">
+                Elevate Your Career.
+              </span>
+            </h1>
+
+            {/* Subtitle */}
+            <p className="text-sm sm:text-base lg:text-lg text-[#EDE9FE]/75 leading-relaxed max-w-xl mx-auto lg:mx-0">
+              Your AI-powered career accelerator. Analyze your resume, visualize your skills, optimize your ATS score, and unlock your next opportunity.
+            </p>
+
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
+              <button
+                onClick={handleAnalyzeClick}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#6C3BFF] via-[#8B5CF6] to-[#A855F7] hover:brightness-110 text-white text-sm font-bold shadow-[0_12px_35px_rgba(108,59,255,0.55)] hover:shadow-[0_16px_45px_rgba(168,85,247,0.7)] hover:-translate-y-0.5 transition-all"
+              >
+                <FileSearch className="w-4 h-4" />
+                <span>Analyze My Resume</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={handleExploreClick}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-[#151026]/85 hover:bg-[#1E1638] border border-[#8B5CF6]/45 hover:border-[#22D3EE]/60 text-[#EDE9FE] hover:text-white text-sm font-semibold backdrop-blur-xl transition-all hover:-translate-y-0.5"
+              >
+                <span>Explore SkillBridge</span>
+              </button>
+            </div>
+
+            {/* Grounded Engineering Highlights */}
+            <div className="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2.5 text-xs text-[#EDE9FE]/65">
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#22D3EE]" />
+                PDF & DOCX Memory Parsing
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#A855F7]" />
+                Transparent 100-Pt ATS Rubric
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#22D3EE]" />
+                Voice-Enabled Mock Interviews
+              </span>
+            </div>
+          </motion.div>
+
+          {/* Right 360° 3D Orbital AI Visualization */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.7, delay: 0.1 }}
+            className="lg:col-span-6"
+          >
+            <HeroOrbital3D />
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ========================================================
+          3. FEATURES SECTION (6 ANIMATED 3D-TILT CARDS)
+         ======================================================== */}
+      <section id="features" className="relative z-10 py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.5 }}
+          className="text-center max-w-3xl mx-auto mb-14"
+        >
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#6C3BFF]/15 border border-[#8B5CF6]/40 text-xs font-semibold text-[#EDE9FE] mb-4">
+            <Sparkles className="w-3.5 h-3.5 text-[#A855F7]" />
+            <span>Complete Career Suite</span>
+          </div>
+
+          <h2 className="font-syne text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
+            Precision Tools for{' '}
+            <span className="bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#22D3EE] bg-clip-text text-transparent">
+              Modern Engineers
+            </span>
+          </h2>
+          <p className="mt-4 text-sm sm:text-base text-[#EDE9FE]/70">
+            Every module connects directly to your parsed resume profile so ATS scores, competency radars, job matches, and roadmaps stay synchronized.
+          </p>
+        </motion.div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {FEATURES.map((feature, index) => (
+            <FeatureTiltCard
+              key={feature.id}
+              feature={feature}
+              index={index}
+              onSelect={handleOpenModule}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* ========================================================
+          4. HOW IT WORKS (4-STEP ANIMATED PURPLE TIMELINE)
+         ======================================================== */}
+      <section id="how-it-works" className="relative z-10 py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.5 }}
+          className="text-center max-w-3xl mx-auto mb-16"
+        >
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#6C3BFF]/15 border border-[#8B5CF6]/40 text-xs font-semibold text-[#EDE9FE] mb-4">
+            <Rocket className="w-3.5 h-3.5 text-[#22D3EE]" />
+            <span>Workflow Architecture</span>
+          </div>
+          <h2 className="font-syne text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
+            From Raw Resume to{' '}
+            <span className="bg-gradient-to-r from-[#A855F7] to-[#22D3EE] bg-clip-text text-transparent">
+              Offer-Ready Profile
+            </span>
+          </h2>
+        </motion.div>
+
+        {/* Animated Purple Progress Line (Desktop Horizontal) */}
+        <div className="relative">
+          <div className="hidden lg:block absolute top-11 left-[12%] right-[12%] h-[2px] bg-white/10 rounded-full overflow-hidden z-0">
+            <motion.div
+              animate={{ width: `${((activeStep + 1) / HOW_IT_WORKS.length) * 100}%` }}
+              transition={{ duration: 0.55, ease: 'easeInOut' }}
+              className="h-full bg-gradient-to-r from-[#6C3BFF] via-[#A855F7] to-[#22D3EE] shadow-[0_0_16px_#A855F7]"
             />
           </div>
 
-          {/* Layer 2: Duotone wash blending amber & teal at mix-blend-mode overlay */}
-          <div 
-            className="absolute inset-0 pointer-events-none mix-blend-overlay"
-            style={{
-              opacity: duotoneOpacity,
-              background: 'linear-gradient(135deg, #E8913C 0%, #2E6B72 100%)'
-            }}
-          />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 relative z-10">
+            {HOW_IT_WORKS.map((item, idx) => {
+              const Icon = item.icon;
+              const isHighlighted = activeStep === idx;
+              return (
+                <motion.div
+                  key={item.step}
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.45, delay: idx * 0.08 }}
+                  onMouseEnter={() => setActiveStep(idx)}
+                  onClick={() => setActiveStep(idx)}
+                  className={`rounded-3xl p-6 border backdrop-blur-xl transition-all duration-300 cursor-pointer flex flex-col justify-between ${
+                    isHighlighted
+                      ? 'bg-[#151026]/95 border-[#A855F7] shadow-[0_20px_50px_rgba(108,59,255,0.32)] -translate-y-1'
+                      : 'bg-[#151026]/70 border-white/10 hover:border-[#8B5CF6]/50'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-5">
+                      <div
+                        className={`w-12 h-12 rounded-2xl flex items-center justify-center border transition-all ${
+                          isHighlighted
+                            ? 'bg-gradient-to-br from-[#6C3BFF] to-[#A855F7] border-[#22D3EE]/50 shadow-[0_0_24px_rgba(168,85,247,0.55)] text-white'
+                            : 'bg-[#0B0718] border-[#8B5CF6]/35 text-[#EDE9FE]'
+                        }`}
+                      >
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className="font-mono text-xs font-bold text-[#22D3EE] bg-[#22D3EE]/10 px-2.5 py-1 rounded-full border border-[#22D3EE]/25">
+                        STEP {item.step}
+                      </span>
+                    </div>
 
-          {/* Layer 3: Radial veil darkening the edges */}
-          <div 
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background: 'radial-gradient(circle at center, transparent 35%, rgba(10,12,14,0.7) 70%, #0A0C0E 95%)'
-            }}
-          />
-
-          {/* Layer 4: TWO solid panels meeting in the middle, translating outward past their width */}
-          {/* Left Panel */}
-          <div 
-            className="absolute top-0 bottom-0 left-0 w-[50.5vw] bg-[#0A0C0E] border-r border-[rgba(237,231,220,0.08)] z-10 will-change-transform flex items-center justify-end pr-6"
-            style={{
-              transform: `translateX(-${panelTranslatePercent}%)`
-            }}
-          >
-            <div className="hidden lg:block text-right opacity-30 text-[9px] uppercase tracking-[0.2em] font-sora text-[#9EA5A8] mr-4">
-              [ PORTAL 01 — SKILL ]
-            </div>
+                    <h3 className="text-base font-bold text-white leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2.5 text-xs text-[#EDE9FE]/70 leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
-
-          {/* Right Panel */}
-          <div 
-            className="absolute top-0 bottom-0 right-0 w-[50.5vw] bg-[#0A0C0E] border-l border-[rgba(237,231,220,0.08)] z-10 will-change-transform flex items-center justify-start pl-6"
-            style={{
-              transform: `translateX(${panelTranslatePercent}%)`
-            }}
-          >
-            <div className="hidden lg:block text-left opacity-30 text-[9px] uppercase tracking-[0.2em] font-sora text-[#9EA5A8] ml-4">
-              [ PORTAL 02 — BRIDGE ]
-            </div>
-          </div>
-
-          {/* Layer 5: Two accent dots traveling out toward opposite corners */}
-          <div 
-            className="absolute w-2 h-2 rounded-full pointer-events-none z-20"
-            style={{
-              top: '50%',
-              left: '50%',
-              backgroundColor: '#E8913C',
-              transform: `translate(calc(-50% - ${dotOffset}px), calc(-50% - ${dotOffset * 0.7}px))`
-            }}
-          />
-          <div 
-            className="absolute w-2 h-2 rounded-full pointer-events-none z-20"
-            style={{
-              top: '50%',
-              left: '50%',
-              backgroundColor: '#2E6B72',
-              transform: `translate(calc(-50% + ${dotOffset}px), calc(-50% + ${dotOffset * 0.7}px))`
-            }}
-          />
-
-          {/* Layer 6: Signature Title - Wordmark splits into two spans, grows & tightens */}
-          <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none select-none">
-            <h1 
-              className="font-syne font-extrabold text-[clamp(44px,10vw,140px)] uppercase text-[#EDE7DC] flex items-center leading-none"
-              style={{
-                transform: `scale(${titleScale})`,
-                letterSpacing: `${letterSpacing}em`,
-                transition: 'letter-spacing 0.05s linear, transform 0.05s linear'
-              }}
-            >
-              <span 
-                className="inline-block will-change-transform"
-                style={{
-                  transform: `translateX(-${spanTranslateX}px)`
-                }}
-              >
-                SKILL
-              </span>
-              <span 
-                className="inline-block will-change-transform"
-                style={{
-                  transform: `translateX(${spanTranslateX}px)`
-                }}
-              >
-                BRIDGE
-              </span>
-            </h1>
-          </div>
-
-          {/* Corner metadata pinned to top and bottom edges */}
-          <div className="absolute top-[72px] left-8 lg:left-12 z-30 flex items-center gap-2 text-[10.5px] uppercase tracking-[0.15em] text-[#9EA5A8]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E8913C]" />
-            <span>EST. 2026 // CAREER INTELLIGENCE SYSTEM</span>
-          </div>
-
-          <div className="absolute top-[72px] right-8 lg:right-12 z-30 text-[10.5px] uppercase tracking-[0.15em] text-[#9EA5A8]">
-            <span>ATS SCANNER // GEMINI AGENT</span>
-          </div>
-
-          <div className="absolute bottom-8 left-8 lg:left-12 z-30 text-[10.5px] uppercase tracking-[0.15em] text-[#6C7378] flex items-center gap-4">
-            <span>SCROLL DISPLACEMENT: {(scrollProgress * 100).toFixed(0)}%</span>
-            <span className="text-[rgba(237,231,220,0.13)]">|</span>
-            <span>PORTAL APERTURE: {scrollProgress >= 0.85 ? 'OPEN' : 'ENGAGED'}</span>
-          </div>
-
-          <div className="absolute bottom-8 right-8 lg:right-12 z-30 flex items-center gap-2 text-[10.5px] uppercase tracking-[0.15em] text-[#9EA5A8]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#2E6B72]" />
-            <span>THROWABLE MODULE DECK</span>
-          </div>
-
         </div>
       </section>
 
       {/* ========================================================
-          3. STATEMENT FOLD (Full-height section with index & drift)
+          5. INTERACTIVE DASHBOARD PREVIEW
          ======================================================== */}
-      <section 
-        id="statement" 
-        className="min-h-screen relative flex items-center justify-between px-6 lg:px-20 border-b border-[rgba(237,231,220,0.13)] overflow-hidden bg-[#0A0C0E]"
-      >
-        <div className="max-w-4xl z-10 py-24">
-          <div className="text-[10.5px] font-sora font-semibold uppercase tracking-[0.15em] text-[#9EA5A8] flex items-center gap-3 mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E8913C]" />
-            <span>01 / STATEMENT OF PURPOSE</span>
-          </div>
+      <div className="relative z-10">
+        <DashboardPreview
+          onAnalyzeResume={handleAnalyzeClick}
+          onLaunchStudio={handleExploreClick}
+        />
+      </div>
 
-          <p className="font-syne font-bold text-[clamp(26px,3.8vw,52px)] leading-[1.18] tracking-[-0.025em] text-[#EDE7DC] max-w-[23ch]">
-            We bridge the gap between engineering talent and algorithmic screening.{' '}
-            <span className="text-[#E8913C]">No decorative fluff.</span> Pure resume parsing
-            fidelity, STAR impact metrics, and AI mock evaluations.
-          </p>
+      {/* ========================================================
+          6. CAREER GROWTH SECTION
+         ======================================================== */}
+      <div className="relative z-10">
+        <CareerGrowthSection
+          onExploreRoadmap={() => handleOpenModule('roadmap')}
+          onOpenInterview={() => handleOpenModule('interview')}
+        />
+      </div>
 
-          <div className="mt-12 flex items-center gap-8 text-[11px] font-sora uppercase tracking-[0.14em] text-[#9EA5A8]">
-            <div>
-              <span className="text-[#EDE7DC] font-syne text-lg font-bold block">100%</span>
-              <span>Client-Side Privacy</span>
-            </div>
-            <div className="w-[1px] h-8 bg-[rgba(237,231,220,0.13)]" />
-            <div>
-              <span className="text-[#EDE7DC] font-syne text-lg font-bold block">12+</span>
-              <span>Role Taxonomies</span>
-            </div>
-            <div className="w-[1px] h-8 bg-[rgba(237,231,220,0.13)]" />
-            <div>
-              <span className="text-[#EDE7DC] font-syne text-lg font-bold block">0.8s</span>
-              <span>Parsing Velocity</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Big Outlined index numeral (-webkit-text-stroke transparent fill) */}
-        <div className="absolute right-4 lg:right-16 bottom-10 select-none pointer-events-none z-0">
-          <span className="font-syne font-extrabold text-[clamp(120px,22vw,320px)] leading-none text-stroke-outline block">
-            01
-          </span>
-        </div>
-
-        {/* Circular image floating off right edge, drifting and rotating */}
-        <div 
-          className="hidden md:block absolute right-[-4vw] top-[20%] w-[340px] h-[340px] rounded-full overflow-hidden border border-[rgba(237,231,220,0.13)] opacity-40 pointer-events-none"
-          style={{
-            transform: `translateY(${statementDrift}px) rotate(${statementRotation}deg)`,
-            transition: 'transform 0.1s linear'
-          }}
+      {/* ========================================================
+          7. FINAL CTA BANNER
+         ======================================================== */}
+      <section className="relative z-10 py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          className="relative rounded-3xl p-8 sm:p-12 bg-gradient-to-br from-[#151026] via-[#1C1238] to-[#0B0718] border border-[#8B5CF6]/45 shadow-[0_24px_80px_rgba(108,59,255,0.3)] overflow-hidden text-center"
         >
-          <img 
-            src="https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=800&q=80" 
-            alt="SkillBridge Neural Node" 
-            className="w-full h-full object-cover grayscale"
-          />
-        </div>
-      </section>
-
-      {/* ========================================================
-          4. RELEASES / MODULES THROWABLE DECK
-         ======================================================== */}
-      <section 
-        id="modules" 
-        className="min-h-screen py-24 px-6 lg:px-20 border-b border-[rgba(237,231,220,0.13)] bg-[#101317]"
-      >
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-          
-          {/* Left Column: Headline, Lede, Buttons */}
-          <div className="lg:col-span-5">
-            <div className="text-[10.5px] font-sora font-semibold uppercase tracking-[0.15em] text-[#9EA5A8] flex items-center gap-3 mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#2E6B72]" />
-              <span>02 / INTELLIGENCE MODULES</span>
-            </div>
-
-            <h2 className="font-syne font-extrabold text-[clamp(32px,4vw,56px)] leading-[1.08] tracking-[-0.03em] text-[#EDE7DC] mb-6">
-              THE CAPABILITY SLEEVES.
+          <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 bg-[#A855F7]/25 blur-[90px] pointer-events-none" />
+          <div className="relative z-10 max-w-2xl mx-auto space-y-5">
+            <h2 className="font-syne text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+              Ready to Accelerate Your Career?
             </h2>
-
-            <p className="font-sora text-[14px] leading-relaxed text-[#9EA5A8] mb-8">
-              A physical deck of five intelligence engines. Drag or swipe each sleeve sideways to toss it aside and uncover the next module, or launch directly into the studio.
+            <p className="text-sm sm:text-base text-[#EDE9FE]/75">
+              Upload your resume to uncover your real ATS score, visualize your competency radar, and practice AI-guided mock interviews.
             </p>
-
-            <div className="flex flex-wrap items-center gap-4">
-              <button 
-                onClick={() => handleThrow('left')}
-                className="text-[11px] uppercase tracking-[0.14em] font-sora font-semibold px-5 py-2.5 rounded-full border border-[rgba(237,231,220,0.2)] text-[#EDE7DC] hover:border-[#E8913C] hover:text-[#E8913C] transition-colors"
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <button
+                onClick={handleAnalyzeClick}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#6C3BFF] to-[#A855F7] hover:brightness-110 text-white text-sm font-bold shadow-xl shadow-[#6C3BFF]/40 transition"
               >
-                ← Toss Prev
-              </button>
-              <button 
-                onClick={() => handleThrow('right')}
-                className="text-[11px] uppercase tracking-[0.14em] font-sora font-semibold px-5 py-2.5 rounded-full border border-[rgba(237,231,220,0.2)] text-[#EDE7DC] hover:border-[#2E6B72] hover:text-[#2E6B72] transition-colors"
-              >
-                Toss Next →
+                <span>Analyze My Resume</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
               <button
-                onClick={() => onOpenTab ? onOpenTab(deck[0].actionTab) : (onLaunchApp && onLaunchApp())}
-                className="text-[11px] uppercase tracking-[0.14em] font-sora font-semibold px-5 py-2.5 rounded-full border border-[#E8913C] text-[#E8913C] hover:bg-[#E8913C]/10 transition-colors"
+                onClick={() => handleOpenModule('login')}
+                className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-sm font-semibold text-[#EDE9FE] transition"
               >
-                Launch {deck[0].category} ↗
+                {currentUser ? 'Go to Account' : 'Sign In / Create Account'}
               </button>
             </div>
-
-            {/* Currently focused card details */}
-            <div className="mt-12 pt-6 border-t border-[rgba(237,231,220,0.13)]">
-              <div className="flex items-center justify-between text-[11px] tracking-[0.12em] font-sora uppercase text-[#9EA5A8] mb-2">
-                <span>MODULE CODE</span>
-                <span className="text-[#EDE7DC] font-semibold">{deck[0].code}</span>
-              </div>
-              <div className="flex items-center justify-between text-[11px] tracking-[0.12em] font-sora uppercase text-[#9EA5A8] mb-2">
-                <span>FORMAT SPEC</span>
-                <span className="text-[#EDE7DC]">{deck[0].format}</span>
-              </div>
-              <div className="flex items-center justify-between text-[11px] tracking-[0.12em] font-sora uppercase text-[#9EA5A8]">
-                <span>CORE DIRECTIVE</span>
-                <span className="text-[#EDE7DC]">{deck[0].title}</span>
-              </div>
-            </div>
           </div>
-
-          {/* Right Column: Physical Stack / Throwable Card Deck */}
-          <div className="lg:col-span-7 flex flex-col items-center">
-            
-            <div 
-              ref={deckRef}
-              tabIndex={0}
-              onKeyDown={handleKeyDown}
-              className="relative w-full max-w-[420px] aspect-square select-none outline-none focus:ring-1 focus:ring-[rgba(237,231,220,0.2)] rounded-lg touch-pan-y"
-              aria-label="SkillBridge Modules Deck. Drag sleeves or use left and right arrow keys to browse."
-            >
-              {deck.map((item, index) => {
-                const isTop = index === 0;
-                const stackOffset = Math.min(index, 3);
-                
-                // Stack layout offsets
-                const staticX = stackOffset * 10;
-                const staticY = -stackOffset * 8;
-                const staticScale = 1 - (stackOffset * 0.04);
-                const staticRot = (index % 2 === 0 ? 1 : -1) * stackOffset * 1.6;
-
-                // Active drag calculations
-                let currentX = staticX;
-                let currentY = staticY;
-                let currentRot = staticRot;
-                let currentScale = staticScale;
-                let transition = 'transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)';
-
-                if (isTop) {
-                  if (throwDirection === 'right') {
-                    currentX = 500;
-                    currentY = -40;
-                    currentRot = 24;
-                    transition = 'transform 0.28s ease-out';
-                  } else if (throwDirection === 'left') {
-                    currentX = -500;
-                    currentY = -40;
-                    currentRot = -24;
-                    transition = 'transform 0.28s ease-out';
-                  } else if (isDragging) {
-                    currentX = dragOffset.x;
-                    currentY = dragOffset.y;
-                    currentRot = dragOffset.x * 0.05;
-                    currentScale = 1.02;
-                    transition = 'none';
-                  }
-                }
-
-                return (
-                  <div
-                    key={item.code}
-                    onPointerDown={isTop ? onPointerDown : undefined}
-                    onPointerMove={isTop ? onPointerMove : undefined}
-                    onPointerUp={isTop ? onPointerUp : undefined}
-                    onPointerCancel={isTop ? onPointerUp : undefined}
-                    className="absolute inset-0 w-full h-full rounded-md border border-[rgba(237,231,220,0.18)] bg-[#0A0C0E] deck-card-shadow overflow-hidden cursor-grab active:cursor-grabbing will-change-transform"
-                    style={{
-                      transform: `translate3d(${currentX}px, ${currentY}px, 0) rotate(${currentRot}deg) scale(${currentScale})`,
-                      zIndex: 30 - index,
-                      transition
-                    }}
-                  >
-                    {/* Sleeve Artwork */}
-                    <div className="relative w-full h-[68%] overflow-hidden bg-[#101317]">
-                      <img 
-                        src={item.img} 
-                        alt={item.title} 
-                        className="w-full h-full object-cover grayscale contrast-125 pointer-events-none" 
-                      />
-                      <div className="absolute top-3 left-3 px-2 py-0.5 bg-[#0A0C0E]/90 text-[9px] font-sora font-semibold uppercase tracking-[0.16em] text-[#EDE7DC]">
-                        {item.code} // {item.badge}
-                      </div>
-                      <div className="absolute top-3 right-3 text-[9px] font-sora uppercase tracking-[0.16em] text-[#9EA5A8]">
-                        INDEX {index + 1} OF 5
-                      </div>
-                      <div className="absolute bottom-3 left-3">
-                        <span className="text-[10px] tracking-[0.14em] uppercase font-sora text-[#9EA5A8] block">{item.category}</span>
-                        <span className="font-syne font-bold text-base text-[#EDE7DC]">{item.title}</span>
-                      </div>
-                    </div>
-
-                    {/* Sleeve Bottom Info */}
-                    <div className="p-4 bg-[#0A0C0E] h-[32%] flex flex-col justify-between border-t border-[rgba(237,231,220,0.1)]">
-                      <p className="text-[11px] font-sora text-[#9EA5A8] line-clamp-2 leading-relaxed">
-                        {item.summary}
-                      </p>
-                      
-                      <div className="grid grid-cols-2 gap-2 text-[9.5px] font-sora uppercase tracking-[0.1em] text-[#6C7378]">
-                        {item.features.slice(0, 2).map((feat, fi) => (
-                          <div key={fi} className="truncate">• {feat}</div>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center justify-between text-[9px] font-sora uppercase tracking-[0.14em] text-[#9EA5A8] pt-1 border-t border-[rgba(237,231,220,0.06)]">
-                        <span>{item.format}</span>
-                        <span className="text-[#E8913C]">THROW ASIDE →</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Hint line & progress dots beneath deck */}
-            <div className="mt-8 flex flex-col items-center gap-3">
-              <p className="text-[10.5px] uppercase tracking-[0.15em] text-[#6C7378] font-sora">
-                DRAG SLEEVE OR USE ← / → KEYS TO THROW
-              </p>
-              
-              <div className="flex items-center gap-2">
-                {MODULE_DECKS.map((m) => (
-                  <button
-                    key={m.code}
-                    onClick={() => {
-                      const idx = deck.findIndex(item => item.code === m.code);
-                      if (idx > 0) {
-                        const newDeck = [...deck.slice(idx), ...deck.slice(0, idx)];
-                        setDeck(newDeck);
-                      }
-                    }}
-                    className={`w-2 h-2 rounded-full transition-all duration-200 ${
-                      deck[0].code === m.code 
-                        ? 'bg-[#E8913C] w-4' 
-                        : 'bg-[rgba(237,231,220,0.2)] hover:bg-[rgba(237,231,220,0.4)]'
-                    }`}
-                    aria-label={`Jump to ${m.code}`}
-                  />
-                ))}
-              </div>
-            </div>
-
-          </div>
-
-        </div>
+        </motion.div>
       </section>
 
       {/* ========================================================
-          5. ARCHITECTURAL ROSTER & BENCHMARKS TABLE
+          8. PREMIUM FOOTER
          ======================================================== */}
-      <section 
-        id="architecture" 
-        className="py-24 px-6 lg:px-20 border-b border-[rgba(237,231,220,0.13)] bg-[#0A0C0E]"
-      >
+      <footer className="relative z-10 border-t border-[#8B5CF6]/20 bg-[#080512] pt-16 pb-10 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
-          
-          {/* Section Header */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-14">
-            <div>
-              <div className="text-[10.5px] font-sora font-semibold uppercase tracking-[0.15em] text-[#9EA5A8] flex items-center gap-3 mb-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E8913C]" />
-                <span>03 / SYSTEM ARCHITECTURE</span>
-              </div>
-              <h2 className="font-syne font-extrabold text-[clamp(28px,3.4vw,44px)] tracking-[-0.03em] text-[#EDE7DC]">
-                ENGINEERING SPECIFICATIONS
-              </h2>
-            </div>
-            <p className="text-[11px] font-sora uppercase tracking-[0.14em] text-[#6C7378] max-w-xs">
-              Every engine calibrated to modern ATS standards and recruiter scanning behaviors.
-            </p>
-          </div>
-
-          {/* Hairline-ruled rows */}
-          <div className="border-t border-[rgba(237,231,220,0.13)] divide-y divide-[rgba(237,231,220,0.13)]">
-            {PILLARS.map((pillar) => (
-              <div 
-                key={pillar.name}
-                className="py-6 px-2 flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:bg-[#101317]/50 transition-colors"
-              >
-                <div className="flex items-center gap-4">
-                  <span className="text-[11px] font-sora uppercase tracking-[0.15em] text-[#E8913C]">
-                    {pillar.code}
-                  </span>
-                  <span className="font-syne font-bold text-xl md:text-2xl text-[#EDE7DC] tracking-[-0.02em]">
-                    {pillar.name}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between md:justify-end gap-8 text-[11px] font-sora uppercase tracking-[0.14em] text-[#9EA5A8]">
-                  <span>{pillar.focus}</span>
-                  <span className="text-[#6C7378] hidden lg:inline">{pillar.spec}</span>
-                  <span className="text-[#EDE7DC] font-semibold">{pillar.status}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Benchmarks / Dates Table */}
-          <div id="benchmarks" className="mt-28">
-            <div className="text-[10.5px] font-sora font-semibold uppercase tracking-[0.15em] text-[#9EA5A8] flex items-center gap-3 mb-4">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#2E6B72]" />
-              <span>04 / PERFORMANCE & VALIDATION BENCHMARKS</span>
-            </div>
-            <h3 className="font-syne font-extrabold text-2xl tracking-[-0.02em] text-[#EDE7DC] mb-8">
-              VERIFIED TARGETS
-            </h3>
-
-            {/* Desktop Table Headers */}
-            <div className="hidden md:grid grid-cols-12 gap-4 pb-3 border-b border-[rgba(237,231,220,0.13)] text-[10.5px] font-sora font-semibold uppercase tracking-[0.15em] text-[#9EA5A8]">
-              <div className="col-span-3">CATEGORY</div>
-              <div className="col-span-3">TARGET ENGINE</div>
-              <div className="col-span-4">VERIFIED STANDARD</div>
-              <div className="col-span-2 text-right">BENCHMARK</div>
-            </div>
-
-            {/* Table Rows (collapsing to two-column on narrow screens) */}
-            <div className="divide-y divide-[rgba(237,231,220,0.13)]">
-              {BENCHMARKS.map((item, index) => (
-                <div 
-                  key={index}
-                  className="py-5 grid grid-cols-2 md:grid-cols-12 gap-3 md:gap-4 items-center hover:bg-[#101317]/50 transition-colors"
-                >
-                  <div className="col-span-1 md:col-span-3 font-syne font-bold text-sm text-[#EDE7DC]">
-                    {item.category}
-                  </div>
-                  <div className="col-span-1 md:col-span-3 text-right md:text-left text-[12px] font-sora uppercase tracking-[0.12em] text-[#EDE7DC]">
-                    <span>{item.target}</span>
-                  </div>
-                  <div className="col-span-2 md:col-span-4 text-[12px] font-sora text-[#9EA5A8] tracking-[0.05em]">
-                    {item.standard}
-                  </div>
-                  <div className="col-span-2 md:col-span-2 text-left md:text-right">
-                    <span className="inline-block text-[10px] font-sora font-semibold uppercase tracking-[0.15em] px-2.5 py-1 rounded-full border border-[#2E6B72]/40 text-[#EDE7DC]">
-                      {item.status}
-                    </span>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-white/10">
+            {/* Brand Column */}
+            <div className="md:col-span-5 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6C3BFF] via-[#8B5CF6] to-[#22D3EE] p-[1.5px]">
+                  <div className="w-full h-full rounded-[10.5px] bg-[#0B0718] flex items-center justify-center">
+                    <Sparkles className="w-4 h-4 text-[#EDE9FE]" />
                   </div>
                 </div>
-              ))}
-            </div>
-
-          </div>
-
-        </div>
-      </section>
-
-      {/* ========================================================
-          6. CLOSE (Cropped wordmark, fine-print, footer strip)
-         ======================================================== */}
-      <footer className="pt-24 pb-0 bg-[#0A0C0E] overflow-hidden border-t border-[rgba(237,231,220,0.13)]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-20 mb-16">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 pb-16 border-b border-[rgba(237,231,220,0.13)]">
-            <div>
-              <div className="text-[10.5px] font-sora font-semibold uppercase tracking-[0.15em] text-[#9EA5A8] flex items-center gap-3 mb-4">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E8913C]" />
-                <span>05 / CAREER ENGINE</span>
+                <span className="font-syne font-extrabold text-lg text-white">
+                  Skill<span className="text-[#A855F7]">Bridge</span>
+                </span>
               </div>
-              <h2 className="font-syne font-extrabold text-[clamp(28px,3.8vw,48px)] tracking-[-0.03em] text-[#EDE7DC] max-w-md">
-                READY TO ENTER THE STUDIO.
-              </h2>
-              <p className="font-sora text-[11px] uppercase tracking-[0.14em] text-[#6C7378] mt-3">
-                Load sample profiles, upload PDF resumes, and run AI evaluations in real time.
+              <p className="text-xs sm:text-sm text-[#EDE9FE]/65 leading-relaxed max-w-sm">
+                AI Resume Visualizer, Analyzer & Career Accelerator engineered on MERN + deterministic ATS heuristics to help developers land high-impact roles.
               </p>
+              <div className="flex items-center gap-3 pt-1">
+                <a
+                  href="https://github.com/Sachin7045/SkillBridge"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#151026] border border-[#8B5CF6]/30 hover:border-[#A855F7] text-xs text-[#EDE9FE] transition"
+                >
+                  <Github className="w-3.5 h-3.5 text-[#A855F7]" />
+                  <span>GitHub</span>
+                  <ExternalLink className="w-3 h-3 opacity-70" />
+                </a>
+                <a
+                  href="mailto:support@skillbridge.dev"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#151026] border border-[#8B5CF6]/30 hover:border-[#22D3EE] text-xs text-[#EDE9FE] transition"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#22D3EE]" />
+                  <span>Contact</span>
+                </a>
+              </div>
             </div>
 
-            <div className="flex items-center gap-4">
-              <button 
-                onClick={() => onLaunchApp ? onLaunchApp() : (onOpenTab ? onOpenTab('visualizer') : null)}
-                className="text-[11px] font-sora font-semibold uppercase tracking-[0.14em] px-6 py-3 rounded-full border border-[#E8913C] text-[#E8913C] hover:bg-[#E8913C]/10 transition-colors"
-              >
-                Launch Studio Workspace →
-              </button>
-              <a 
-                href="#portal"
-                className="text-[11px] font-sora font-semibold uppercase tracking-[0.14em] px-5 py-2.5 rounded-full border border-[rgba(237,231,220,0.2)] text-[#EDE7DC] hover:border-[#EDE7DC] transition-colors"
-              >
-                Top ↑
-              </a>
+            {/* Features Links */}
+            <div className="md:col-span-2 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Features</h4>
+              <ul className="space-y-2 text-xs text-[#EDE9FE]/65">
+                <li>
+                  <button onClick={() => handleOpenModule('analyzer')} className="hover:text-[#22D3EE] transition">
+                    Resume Analyzer
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => handleOpenModule('ats')} className="hover:text-[#22D3EE] transition">
+                    ATS Score Checker
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => handleOpenModule('visualizer')} className="hover:text-[#22D3EE] transition">
+                    Resume Visualizer
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => handleOpenModule('matcher')} className="hover:text-[#22D3EE] transition">
+                    Job Matcher
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Career Resources */}
+            <div className="md:col-span-3 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Career Resources</h4>
+              <ul className="space-y-2 text-xs text-[#EDE9FE]/65">
+                <li>
+                  <button onClick={() => handleOpenModule('roadmap')} className="hover:text-[#A855F7] transition">
+                    Skill Gap Roadmap
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => handleOpenModule('interview')} className="hover:text-[#A855F7] transition">
+                    AI Mock Interviewer
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => handleOpenModule('bullet')} className="hover:text-[#A855F7] transition">
+                    STAR Bullet Optimizer
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => handleOpenModule('coverletter')} className="hover:text-[#A855F7] transition">
+                    Cover Letter Studio
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Company / Legal */}
+            <div className="md:col-span-2 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-white">Platform</h4>
+              <ul className="space-y-2 text-xs text-[#EDE9FE]/65">
+                <li>
+                  <button onClick={() => setInfoModal('about')} className="hover:text-white transition">
+                    About SkillBridge
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => setInfoModal('privacy')} className="hover:text-white transition">
+                    Privacy Policy
+                  </button>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/Sachin7045/SkillBridge"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition"
+                  >
+                    Open Source Repo
+                  </a>
+                </li>
+              </ul>
             </div>
           </div>
 
-          {/* Hairline footer strip */}
-          <div className="py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] font-sora uppercase tracking-[0.15em] text-[#6C7378]">
-            <div className="flex items-center gap-4">
-              <span>© 2026 SKILLBRIDGE PLATFORM</span>
-              <span>•</span>
-              <span>ALL INTELLIGENCE LOGIC LOCALIZED</span>
-            </div>
-            <div className="flex items-center gap-6">
-              <span>ATS TAXONOMY: ACTIVE</span>
-              <span>ENGINE: GEMINI 2.5 FLASH</span>
-            </div>
-          </div>
-        </div>
-
-        {/* The Cropped Wordmark full-width, translated down so the bottom edge crops it */}
-        <div className="w-full overflow-hidden select-none pointer-events-none translate-y-[22%]">
-          <div className="font-syne font-extrabold text-[clamp(72px,17vw,260px)] leading-none text-center text-[rgba(237,231,220,0.12)] tracking-[-0.04em] whitespace-nowrap">
-            SKILLBRIDGE
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#EDE9FE]/50">
+            <span>© {new Date().getFullYear()} SkillBridge. All rights reserved.</span>
+            <span>Built on MERN Stack • Deterministic ATS + Real-Time Career Intelligence</span>
           </div>
         </div>
       </footer>
 
+      {/* Footer Info Modal (About / Privacy Policy) */}
+      <AnimatePresence>
+        {infoModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setInfoModal(null)}
+            className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-3xl bg-[#151026] border border-[#8B5CF6]/50 p-6 sm:p-7 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold text-white">
+                  {infoModal === 'privacy' ? 'Privacy & Data Security Policy' : 'About SkillBridge'}
+                </h3>
+                <button
+                  onClick={() => setInfoModal(null)}
+                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[#EDE9FE]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              {infoModal === 'privacy' ? (
+                <div className="space-y-3 text-xs sm:text-sm text-[#EDE9FE]/80 leading-relaxed">
+                  <p>
+                    Uploaded PDF and DOCX resumes are parsed directly in temporary server memory buffers without saving raw files to disk.
+                  </p>
+                  <p>
+                    Authenticated user data, saved resume snapshots, and tracked job applications are isolated by JWT authentication and stored securely for your account only.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3 text-xs sm:text-sm text-[#EDE9FE]/80 leading-relaxed">
+                  <p>
+                    SkillBridge is a full-stack career intelligence studio built with React, Vite, Tailwind CSS, Node.js, and Express.
+                  </p>
+                  <p>
+                    It combines transparent ATS scoring heuristics, interactive skill competency visualizations, STAR accomplishment rewriting, and adaptive technical mock interviews.
+                  </p>
+                </div>
+              )}
+              <div className="pt-2 flex justify-end">
+                <button
+                  onClick={() => setInfoModal(null)}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6C3BFF] to-[#8B5CF6] text-xs font-bold text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

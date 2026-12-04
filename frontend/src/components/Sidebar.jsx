@@ -20,7 +20,8 @@ import {
   Sparkles,
   MessageSquare,
   History,
-  FileCheck
+  FileCheck,
+  Home
 } from 'lucide-react';
 import { formatUserDisplayName } from '../utils/userDisplay';
 import { getThemeById } from '../utils/themes';
@@ -41,8 +42,9 @@ export default function Sidebar({
   const activeTheme = getThemeById(currentThemeId);
   const p = activeTheme.palette;
 
-  // 11 Core Navigation Items grouped cleanly
+  // Core Navigation Items grouped cleanly
   const primaryNav = [
+    { id: 'landing', label: 'Home Page', icon: Home },
     { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'analyzer', label: 'Resume Analyzer', icon: ShieldCheck },
     { id: 'ats', label: 'ATS Checker', icon: FileCheck, badge: `${atsScore}%` },

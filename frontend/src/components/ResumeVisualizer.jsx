@@ -74,31 +74,21 @@ export default function ResumeVisualizer({
       file.name.toLowerCase().endsWith(".txt");
 
     if (!isValidType) {
-      alert("Please upload a PDF or DOCX resume.");
+      setUploadError("Unsupported file type. Please upload a PDF, DOCX, or TXT resume.");
       return;
     }
 
     setReadingResume(true);
+    setUploadError(null);
 
     try {
-      // If parent component provides upload functionality,
-      // send the file to the parent.
       if (onResumeUpload) {
         await onResumeUpload(file);
       } else {
-        // Temporary local upload handling.
-        // Backend resume parsing can be connected here later.
-        console.log("Resume selected:", file.name);
-
-        alert(
-          'Resume "' +
-            file.name +
-            '" selected successfully. Connect your backend parser to analyze it.'
-        );
+        setUploadError("Resume parser handler is not connected.");
       }
     } catch (error) {
-      console.error("Resume upload error:", error);
-      alert("Unable to upload resume. Please try again.");
+      setUploadError(error.message || "Unable to upload resume. Please verify file and try again.");
     } finally {
       setReadingResume(false);
     }
@@ -148,11 +138,19 @@ export default function ResumeVisualizer({
 
   return (
     <div className="space-y-6">
+      {uploadError && (
+        <div className="no-print p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center justify-between">
+          <span>{uploadError}</span>
+          <button type="button" onClick={() => setUploadError(null)} className="underline text-[11px]">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* =========================
           TOP CONTROL BAR (Executive Glass Surface)
       ========================== */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800/90 shadow-xl backdrop-blur-xl">
+      <div className="no-print flex flex-wrap items-center justify-between gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800/90 shadow-xl backdrop-blur-xl">
 
         <div className="flex flex-wrap items-center gap-4">
 
@@ -162,7 +160,7 @@ export default function ResumeVisualizer({
             <span>{readingResume ? "Analyzing File..." : "Upload New Resume"}</span>
             <input
               type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
               className="hidden"
               disabled={readingResume}
               onChange={(e) => {

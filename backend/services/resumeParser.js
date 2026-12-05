@@ -3,7 +3,7 @@ import mammoth from 'mammoth';
 
 export async function parseResumeFile(buffer, mimetype, filename) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
-    throw new Error('The uploaded file is empty');
+    throw new Error('The uploaded file is empty.');
   }
 
   const safeFilename = String(filename || '').toLowerCase();
@@ -12,8 +12,9 @@ export async function parseResumeFile(buffer, mimetype, filename) {
 
   if (safeMimetype === 'application/pdf' || safeFilename.endsWith('.pdf')) {
     try {
-      const data = await pdf(buffer);
-      text = data.text;
+      // Pass pure Uint8Array so pdf.js v1.10 works reliably on Node.js 22/24+
+      const data = await pdf(new Uint8Array(buffer));
+      text = data?.text || '';
     } catch (err) {
       if (/password|encrypted/i.test(err?.message || '')) {
         throw new Error('This PDF is password-protected or encrypted. Please remove the password and re-upload.');
@@ -26,41 +27,55 @@ export async function parseResumeFile(buffer, mimetype, filename) {
   ) {
     try {
       const data = await mammoth.extractRawText({ buffer });
-      text = data.value;
+      text = data?.value || '';
     } catch (err) {
       throw new Error(`Failed to read Word document (.docx): ${err?.message || 'File may be corrupted or malformed.'}`);
     }
+  } else if (safeMimetype.startsWith('text/') || safeFilename.endsWith('.txt')) {
+    text = buffer.toString('utf-8');
   } else {
-    if (safeMimetype.startsWith('text/') || safeFilename.endsWith('.txt')) {
-      text = buffer.toString('utf-8');
-    } else {
-      throw new Error('Unsupported resume file type. Please upload a PDF, DOCX, or TXT file.');
-    }
+    throw new Error('Unsupported resume file type. Please upload a PDF, DOCX, or TXT file.');
   }
 
-  if (!text || text.trim().length < 10) {
-    throw new Error('No readable text was found in the uploaded resume');
+  const cleanedText = normalizeResumeText(text);
+  if (!cleanedText || cleanedText.replace(/\s+/g, '').length < 15) {
+    throw new Error('No readable text was found in the uploaded resume. If this is a scanned image PDF, please upload a text-based PDF, DOCX, or TXT file.');
   }
 
-  return extractResumeStructure(text);
+  return extractResumeStructure(cleanedText);
+}
+
+/**
+ * Normalize whitespace, strip non-printable control characters & PDF page markers
+ */
+export function normalizeResumeText(raw) {
+  return String(raw || '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/^page\s+\d+(?:\s+of\s+\d+)?$/gim, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 // ─── regex constants ─────────────────────────────────────────────────────────
-const EMAIL_RE    = /([a-zA-Z0-9._+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/;
-const PHONE_RE    = /(\+?[\d][\d\s\-()+.]{6,}\d)/;
+const EMAIL_RE = /([a-zA-Z0-9._+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/;
+const PHONE_RE = /(\+?[\d][\d\s\-()+.]{6,}\d)/;
 const LINKEDIN_RE = /((?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_\-]+)/i;
-const GITHUB_RE   = /((?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_\-]+)/i;
+const GITHUB_RE = /((?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_\-]+)/i;
 const DATE_RANGE_RE = /(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?\d{4}\s*[-\u2013\u2014]\s*(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?\d{4}|(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?\d{4}\s*[-\u2013\u2014]\s*(?:present|current|now|ongoing)/i;
 const YEAR_RE = /\b(19|20)\d{2}\b/;
+const METRIC_RE = /(\d+[\d,.]*\s*(?:%|\$|k|m|b|x|ms|s|hours|days|users|clients|transactions|dollars|engineers|services)?|\$\d+)/i;
 
 // ─── section header detection ─────────────────────────────────────────────────
 const SECTION_MAP = {
-  summary:        /^(summary|professional\s*summary|profile|about\s*me|objective|career\s*objective|overview|professional\s*profile)\s*:?\s*$/i,
-  experience:     /^(experience|work\s*experience|employment|professional\s*experience|work\s*history|career\s*history|internship|internships|employment\s*history)\s*:?\s*$/i,
-  education:      /^(education|academic|academics|qualification|educational\s*background|academic\s*background)\s*:?\s*$/i,
-  skills:         /^(skills|technical\s*skills|core\s*competencies|competencies|technologies|tools\s*(?:&|and)\s*technologies|key\s*skills|skill\s*set|tech\s*stack|expertise|technical\s*expertise)\s*:?\s*$/i,
-  projects:       /^(projects?|personal\s*projects?|academic\s*projects?|key\s*projects?|notable\s*projects?|selected\s*projects?)\s*:?\s*$/i,
-  certifications: /^(certifications?|certificates?|awards?|achievements?|licenses?|honours?|honors?)\s*:?\s*$/i,
+  summary: /^(summary|professional\s*summary|profile|about\s*me|objective|career\s*objective|overview|professional\s*profile)\s*:?\s*$/i,
+  experience: /^(experience|work\s*experience|employment|professional\s*experience|work\s*history|career\s*history|internship|internships|employment\s*history)\s*:?\s*$/i,
+  education: /^(education|academic|academics|qualification|educational\s*background|academic\s*background)\s*:?\s*$/i,
+  skills: /^(skills|technical\s*skills|core\s*competencies|competencies|technologies|tools\s*(?:&|and)\s*technologies|key\s*skills|skill\s*set|tech\s*stack|expertise|technical\s*expertise)\s*:?\s*$/i,
+  projects: /^(projects?|personal\s*projects?|academic\s*projects?|key\s*projects?|notable\s*projects?|selected\s*projects?)\s*:?\s*$/i,
+  certifications: /^(certifications?|certificates?|awards?|achievements?|licenses?|honours?|honors?)\s*:?\s*$/i
 };
 
 function getSectionType(line) {
@@ -84,47 +99,62 @@ function cleanBullet(line) {
 }
 
 // ─── skills dictionary ────────────────────────────────────────────────────────
-const KNOWN_SKILLS = [
-  'JavaScript','TypeScript','Python','Java','C++','C#','C','Go','Rust','PHP','Ruby','Swift','Kotlin','Scala','R','MATLAB','Dart','Bash','Shell','Perl','Elixir','Haskell',
-  'React','Next.js','Vue','Angular','Svelte','HTML5','CSS3','Tailwind CSS','Tailwind','Bootstrap','Material UI','Sass','LESS','Redux','Zustand','Vite','Webpack','Babel','jQuery',
-  'Node.js','Express','Django','Flask','FastAPI','Spring Boot','Spring','Laravel','Ruby on Rails','Rails','ASP.NET','NestJS','Fastify','Gin','Fiber','Hono',
-  'PostgreSQL','MySQL','MongoDB','Redis','SQLite','DynamoDB','Elasticsearch','Cassandra','CouchDB','MariaDB','Oracle','Firestore','Supabase','PlanetScale',
-  'AWS','GCP','Azure','Docker','Kubernetes','K8s','CI/CD','Terraform','Linux','Ansible','Helm','Jenkins','GitHub Actions','GitLab CI','CircleCI','ArgoCD','Prometheus','Grafana','Nginx','Apache',
-  'Git','GitHub','GitLab','Jest','Mocha','Chai','Cypress','Playwright','Postman','Figma','Jira','Kafka','RabbitMQ','gRPC','WebSockets','OAuth','JWT','GraphQL','REST','OpenAPI','Swagger','Microservices',
-  'Machine Learning','Deep Learning','TensorFlow','PyTorch','Pandas','NumPy','scikit-learn','OpenCV','LangChain',
-];
-
 const SKILL_CATS = {
-  languages:     ['JavaScript','TypeScript','Python','Java','C++','C#','C','Go','Rust','PHP','Ruby','Swift','Kotlin','Scala','R','MATLAB','Dart','Bash','Shell','Perl','Elixir','Haskell'],
-  frameworks:    ['React','Next.js','Vue','Angular','Svelte','Node.js','Express','Django','Flask','FastAPI','Spring Boot','Spring','Laravel','Ruby on Rails','Rails','ASP.NET','NestJS','Fastify','Gin','Fiber','Redux','Zustand','Tailwind CSS','Tailwind','Bootstrap','Material UI','Sass','jQuery'],
-  databases:     ['PostgreSQL','MySQL','MongoDB','Redis','SQLite','DynamoDB','Elasticsearch','Cassandra','CouchDB','MariaDB','Oracle','Firestore','Supabase','PlanetScale'],
-  cloudAndDevops:['AWS','GCP','Azure','Docker','Kubernetes','K8s','CI/CD','Terraform','Linux','Ansible','Helm','Jenkins','GitHub Actions','GitLab CI','CircleCI','ArgoCD','Prometheus','Grafana','Nginx','Apache'],
-  tools:         ['Git','GitHub','GitLab','Jest','Mocha','Chai','Cypress','Playwright','Postman','Figma','Jira','Kafka','RabbitMQ','gRPC','WebSockets','OAuth','JWT','GraphQL','REST','OpenAPI','Swagger','Microservices','Machine Learning','Deep Learning','TensorFlow','PyTorch','Pandas','NumPy','scikit-learn'],
+  languages: ['JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'C#', 'Go', 'Rust', 'PHP', 'Ruby', 'Swift', 'Kotlin', 'Scala', 'MATLAB', 'Dart', 'Bash', 'Shell', 'Perl', 'Elixir', 'Haskell', 'SQL'],
+  frameworks: ['React', 'Next.js', 'Vue', 'Vue.js', 'Angular', 'Svelte', 'Node.js', 'Express', 'Django', 'Flask', 'FastAPI', 'Spring Boot', 'Spring', 'Laravel', 'Ruby on Rails', 'Rails', 'ASP.NET', 'NestJS', 'Fastify', 'Gin', 'Fiber', 'Redux', 'Zustand', 'Tailwind CSS', 'Tailwind', 'Bootstrap', 'Material UI', 'Sass', 'jQuery', 'HTML5', 'CSS3'],
+  databases: ['PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'SQLite', 'DynamoDB', 'Elasticsearch', 'Cassandra', 'CouchDB', 'MariaDB', 'Oracle', 'Firestore', 'Supabase', 'PlanetScale'],
+  cloudAndDevops: ['AWS', 'GCP', 'Azure', 'Docker', 'Kubernetes', 'K8s', 'CI/CD', 'Terraform', 'Linux', 'Ansible', 'Helm', 'Jenkins', 'GitHub Actions', 'GitLab CI', 'CircleCI', 'ArgoCD', 'Prometheus', 'Grafana', 'Nginx', 'Apache'],
+  tools: ['Git', 'GitHub', 'GitLab', 'Jest', 'Mocha', 'Chai', 'Cypress', 'Playwright', 'Postman', 'Figma', 'Jira', 'Kafka', 'RabbitMQ', 'gRPC', 'WebSockets', 'OAuth', 'JWT', 'GraphQL', 'REST', 'REST APIs', 'OpenAPI', 'Swagger', 'Microservices', 'Machine Learning', 'Deep Learning', 'TensorFlow', 'PyTorch', 'Pandas', 'NumPy', 'Scikit-Learn', 'OpenCV', 'LangChain', 'Vite', 'Webpack'],
+  softSkills: ['Problem Solving', 'Communication', 'Teamwork', 'Agile', 'Scrum', 'Leadership', 'Mentorship', 'Cross-Functional Collaboration', 'Project Management', 'System Architecture', 'Code Review']
 };
+
+const KNOWN_SKILLS = Array.from(new Set(Object.values(SKILL_CATS).flat()));
+
+function matchSkillBoundary(text, skill) {
+  const esc = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Prevent partial word matches (e.g. "Java" inside "JavaScript" or "Go" inside "Google")
+  return new RegExp(`(?<![a-zA-Z0-9+#.])${esc}(?![a-zA-Z0-9+#.])`, 'i').test(text);
+}
 
 function detectSkills(text) {
   const found = [];
   for (const skill of KNOWN_SKILLS) {
-    const esc = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(?<![a-zA-Z])${esc}(?![a-zA-Z])`, 'i').test(text)) found.push(skill);
+    if (matchSkillBoundary(text, skill)) {
+      found.push(skill);
+    }
+  }
+
+  // Handle single-letter C / R carefully only when delimited cleanly (e.g. "C,", "C/", "C++", "C & C++")
+  if (/(?:^|[\s,\/|•])C(?=[\s,\/|•]|$)/.test(text) && !found.includes('C')) {
+    found.push('C');
+  }
+  if (/(?:^|[\s,\/|•])R(?=[\s,\/|•]|$)/.test(text) && /\b(?:python|statistics|matlab|data|pandas|analytics)\b/i.test(text) && !found.includes('R')) {
+    found.push('R');
   }
 
   const cat = {
-    languages: [], frameworks: [], databases: [],
-    cloudAndDevops: [], tools: [],
-    softSkills: ['Problem Solving', 'Communication', 'Teamwork', 'Agile/Scrum'],
+    languages: [],
+    frameworks: [],
+    databases: [],
+    cloudAndDevops: [],
+    tools: [],
+    softSkills: []
   };
 
   for (const s of found) {
     let placed = false;
     for (const [k, list] of Object.entries(SKILL_CATS)) {
       if (list.some(x => x.toLowerCase() === s.toLowerCase())) {
-        cat[k].push(s);
+        if (!cat[k].includes(s)) cat[k].push(s);
         placed = true;
         break;
       }
     }
-    if (!placed) cat.tools.push(s);
+    if (!placed && (s === 'C' || s === 'R')) {
+      if (!cat.languages.includes(s)) cat.languages.push(s);
+    } else if (!placed && !cat.tools.includes(s)) {
+      cat.tools.push(s);
+    }
   }
   return { found, cat };
 }
@@ -160,7 +190,6 @@ function parseExperience(lines) {
     const hasDate = DATE_RANGE_RE.test(t);
 
     if (hasDate && t.length < 150) {
-      // Save previous block
       if (cur) blocks.push(cur);
 
       const datePart = t.match(DATE_RANGE_RE)?.[0] || '';
@@ -179,24 +208,19 @@ function parseExperience(lines) {
         company = m ? m[2].trim() : '';
       } else if (rest.length > 0) {
         role = rest;
-        // Look ahead for company on next line
         const nextLine = lines[i + 1]?.trim() || '';
         if (nextLine && !isBullet(nextLine) && !DATE_RANGE_RE.test(nextLine) && !getSectionType(nextLine) && nextLine.length < 100) {
           company = nextLine;
           i++;
         }
       } else {
-        // Date-only line — look back for role, ahead for company
         if (cur && cur.bullets.length === 0 && cur.role && !cur.company) {
-          // cur already has the role from the previous non-bullet line
           cur.period = datePart;
           continue;
         }
-        // Look back at previous line for role
         const prevLine = i > 0 ? lines[i - 1].trim() : '';
         if (prevLine && !isBullet(prevLine) && !getSectionType(prevLine)) {
           role = prevLine;
-          // Remove prevLine from last block's bullets if accidentally added
           if (cur && cur.bullets.length > 0 && cur.bullets[cur.bullets.length - 1] === prevLine) {
             cur.bullets.pop();
           }
@@ -213,12 +237,11 @@ function parseExperience(lines) {
         company: company || '',
         location: location || '',
         period: datePart,
-        bullets: [],
+        bullets: []
       };
     } else if (cur && isBullet(t)) {
       cur.bullets.push(cleanBullet(t));
     } else if (cur) {
-      // Non-bullet line inside a job block
       if (!cur.company && cur.bullets.length === 0 && t.length < 100) {
         cur.company = t;
       } else if (!cur.location && cur.bullets.length === 0 && t.length < 80) {
@@ -227,14 +250,12 @@ function parseExperience(lines) {
         cur.bullets.push(t);
       }
     } else if (!cur && !isBullet(t) && !getSectionType(t) && !DATE_RANGE_RE.test(t)) {
-      // Before any date line — could be the first job's role
       cur = { role: t, company: '', location: '', period: '', bullets: [] };
     }
   }
 
   if (cur) blocks.push(cur);
 
-  // Fallback: bullet-only
   if (blocks.length === 0) {
     const bullets = lines
       .filter(l => isBullet(l.trim()))
@@ -245,7 +266,7 @@ function parseExperience(lines) {
     }
   }
 
-  return blocks;
+  return blocks.filter(b => b.role || b.company || b.bullets.length > 0);
 }
 
 // ─── education parser ─────────────────────────────────────────────────────────
@@ -258,7 +279,7 @@ function parseEducation(lines) {
     const t = line.trim();
     if (!t) continue;
 
-    const yearM  = t.match(YEAR_RE);
+    const yearM = t.match(YEAR_RE);
     const hasDate = DATE_RANGE_RE.test(t) || (yearM !== null);
 
     if (hasDate && t.length < 200) {
@@ -270,10 +291,10 @@ function parseEducation(lines) {
         .trim();
       const parts = cleaned.split(/[|\-\u2013\u2014,]+/).map(p => p.trim()).filter(Boolean);
       cur = {
-        degree:      parts[0] || '',
+        degree: parts[0] || '',
         institution: parts[1] || '',
-        year:        yearM ? yearM[0] : (t.match(DATE_RANGE_RE)?.[0] || ''),
-        gpa:         t.match(/(?:gpa|cgpa|grade)[:\s]*([0-9.]+)/i)?.[1] || '',
+        year: yearM ? yearM[0] : (t.match(DATE_RANGE_RE)?.[0] || ''),
+        gpa: t.match(/(?:gpa|cgpa|grade)[:\s]*([0-9.]+)/i)?.[1] || ''
       };
     } else if (!cur && t.length > 2) {
       cur = { degree: t, institution: '', year: '', gpa: '' };
@@ -313,10 +334,7 @@ function parseProjects(lines, foundSkills) {
 
   for (const p of blocks) {
     const txt = [p.name, p.description, ...(p.bullets || [])].join(' ');
-    p.tech = foundSkills.filter(s => {
-      const esc = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return new RegExp(`(?<![a-zA-Z])${esc}(?![a-zA-Z])`, 'i').test(txt);
-    });
+    p.tech = foundSkills.filter(s => matchSkillBoundary(txt, s));
     if (!p.description && p.bullets.length > 0) p.description = p.bullets[0];
   }
   return blocks;
@@ -334,18 +352,19 @@ function parseSkillsSection(lines, cat, foundSkills) {
       const label = labeled[1].toLowerCase();
       const values = labeled[2].split(/[,|•\/]+/).map(v => v.trim()).filter(v => v.length > 0 && v.length < 50);
       for (const val of values) {
-        if (!foundSkills.includes(val)) foundSkills.push(val);
+        if (!foundSkills.some(x => x.toLowerCase() === val.toLowerCase())) foundSkills.push(val);
         if (/lang|program/i.test(label)) { if (!cat.languages.includes(val)) cat.languages.push(val); }
         else if (/framework|library|frontend|backend|web/i.test(label)) { if (!cat.frameworks.includes(val)) cat.frameworks.push(val); }
         else if (/database|db|data\s*store/i.test(label)) { if (!cat.databases.includes(val)) cat.databases.push(val); }
         else if (/cloud|devops|infra|platform|deploy/i.test(label)) { if (!cat.cloudAndDevops.includes(val)) cat.cloudAndDevops.push(val); }
+        else if (/soft|interpersonal|leadership/i.test(label)) { if (!cat.softSkills.includes(val)) cat.softSkills.push(val); }
         else { if (!cat.tools.includes(val)) cat.tools.push(val); }
       }
     } else {
       const cleaned = t.replace(/^[\u2022\u2023\u25E6\u2043\u2219\u00b7\-\*]\s*/, '');
       const tokens = cleaned.split(/[,|•\/]+/).map(v => v.trim()).filter(v => v.length > 1 && v.length < 45 && /^[A-Za-z]/.test(v));
       for (const tok of tokens) {
-        if (!foundSkills.includes(tok)) {
+        if (!foundSkills.some(x => x.toLowerCase() === tok.toLowerCase())) {
           foundSkills.push(tok);
           let placed = false;
           for (const [k, list] of Object.entries(SKILL_CATS)) {
@@ -363,14 +382,15 @@ function parseSkillsSection(lines, cat, foundSkills) {
 }
 
 // ─── main extractor ───────────────────────────────────────────────────────────
-export function extractResumeStructure(rawText) {
-  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+export function extractResumeStructure(rawInput) {
+  const rawText = normalizeResumeText(rawInput);
+  const lines = rawText.split(/\n/).map(l => l.trim()).filter(Boolean);
 
   // Contact
-  const emailMatch    = rawText.match(EMAIL_RE);
-  const phoneMatch    = rawText.match(PHONE_RE);
+  const emailMatch = rawText.match(EMAIL_RE);
+  const phoneMatch = rawText.match(PHONE_RE);
   const linkedinMatch = rawText.match(LINKEDIN_RE);
-  const githubMatch   = rawText.match(GITHUB_RE);
+  const githubMatch = rawText.match(GITHUB_RE);
 
   // Name & Title from top non-contact lines
   const topLines = lines.slice(0, 10).filter(l =>
@@ -382,20 +402,17 @@ export function extractResumeStructure(rawText) {
     l.length > 1 &&
     !getSectionType(l)
   );
-  const name  = topLines[0] ? topLines[0].replace(/[|@•,]/g, '').trim() : 'Candidate';
-  const title = topLines[1] && topLines[1].length < 100 ? topLines[1] : 'Software Professional';
+  const name = topLines[0] ? topLines[0].replace(/[|@•,]/g, '').trim() : 'Candidate';
+  const title = topLines[1] && topLines[1].length < 100 ? topLines[1] : '';
 
   // Section segmentation
   const sections = segmentSections(lines);
 
   // Summary
   const summaryLines = sections.summary || [];
-  const summary = summaryLines.join(' ').trim() ||
-    lines.slice(0, 20).filter(l =>
-      !EMAIL_RE.test(l) && !PHONE_RE.test(l) && l.length > 40 && !getSectionType(l)
-    ).slice(0, 3).join(' ').substring(0, 600);
+  const summary = summaryLines.join(' ').trim();
 
-  // Skills — detect from full text, then refine with skills section
+  // Skills — detect strictly from actual resume text & skills section
   const { found: foundSkills, cat: categorized } = detectSkills(rawText);
   if (sections.skills && sections.skills.length > 0) {
     parseSkillsSection(sections.skills, categorized, foundSkills);
@@ -403,15 +420,9 @@ export function extractResumeStructure(rawText) {
 
   // Experience
   let experience = parseExperience(sections.experience || []);
-  if (experience.length === 0) {
-    // Try scanning entire document
-    experience = parseExperience(lines);
-  }
-  if (experience.length === 0) {
-    const allBullets = lines.filter(l => isBullet(l)).map(l => cleanBullet(l)).filter(b => b.length > 10);
-    if (allBullets.length > 0) {
-      experience = [{ role: title || 'Engineer', company: '', location: '', period: '', bullets: allBullets.slice(0, 12) }];
-    }
+  if (experience.length === 0 && !sections.experience) {
+    // Only scan outside known sections if no explicit Experience header was found
+    experience = parseExperience(sections.header || []);
   }
 
   // Education
@@ -423,28 +434,50 @@ export function extractResumeStructure(rawText) {
   // Certifications
   const certLines = sections.certifications || [];
   const certifications = certLines
-    .filter(l => l.trim().length > 3 && !isBullet(l))
-    .map(l => l.trim())
-    .slice(0, 8);
+    .map(l => cleanBullet(l))
+    .filter(l => l.length > 3)
+    .slice(0, 10);
+
+  // Detected job titles & measurable achievements
+  const detectedJobTitles = Array.from(
+    new Set(
+      [title, ...experience.map(e => e.role)]
+        .map(t => String(t || '').trim())
+        .filter(Boolean)
+    )
+  );
+
+  const allBullets = experience.flatMap(e => e.bullets || []);
+  const measurableAchievements = allBullets.filter(b => METRIC_RE.test(b) && /\d/.test(b));
+
+  // Infer realistic targetRole if title mentions a known discipline
+  const titleLower = (title || detectedJobTitles[0] || '').toLowerCase();
+  let inferredTargetRole = 'Full Stack Developer';
+  if (/data|machine learning|\bml\b|\bai\b/i.test(titleLower)) inferredTargetRole = 'Data Scientist / AI Engineer';
+  else if (/devops|cloud|sre|platform|infrastructure/i.test(titleLower)) inferredTargetRole = 'DevOps / Cloud Engineer';
+  else if (/frontend|front-end|ui engineer|react/i.test(titleLower)) inferredTargetRole = 'Frontend Engineer';
+  else if (/backend|back-end|server|distributed/i.test(titleLower)) inferredTargetRole = 'Backend Engineer';
 
   return {
     rawText,
-    name:     name || 'Candidate',
-    title:    title || 'Software Professional',
-    email:    emailMatch   ? emailMatch[0]   : '',
-    phone:    phoneMatch   ? phoneMatch[0]   : '',
+    name: name || 'Candidate',
+    title: title || 'Software Professional',
+    email: emailMatch ? emailMatch[0] : '',
+    phone: phoneMatch ? phoneMatch[0] : '',
     location: '',
     links: {
-      linkedin:  linkedinMatch ? (linkedinMatch[0].startsWith('http') ? linkedinMatch[0] : `https://${linkedinMatch[0]}`) : '',
-      github:    githubMatch   ? (githubMatch[0].startsWith('http')   ? githubMatch[0]   : `https://${githubMatch[0]}`)   : '',
-      portfolio: '',
+      linkedin: linkedinMatch ? (linkedinMatch[0].startsWith('http') ? linkedinMatch[0] : `https://${linkedinMatch[0]}`) : '',
+      github: githubMatch ? (githubMatch[0].startsWith('http') ? githubMatch[0] : `https://${githubMatch[0]}`) : '',
+      portfolio: ''
     },
-    summary:    summary.substring(0, 600),
-    targetRole: 'Full Stack Developer',
-    skills:     categorized,
+    summary: summary.substring(0, 800),
+    targetRole: inferredTargetRole,
+    detectedJobTitles,
+    measurableAchievements,
+    skills: categorized,
     experience,
     education,
     projects,
-    certifications,
+    certifications
   };
 }

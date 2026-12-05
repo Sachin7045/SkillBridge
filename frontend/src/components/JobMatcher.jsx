@@ -39,8 +39,10 @@ export default function JobMatcher({
   trackedJobIds = []
 }) {
   const [selectedRole, setSelectedRole] = useState(resume?.targetRole || 'Full Stack Developer');
+  const [customJobTitle, setCustomJobTitle] = useState('');
   const [customJD, setCustomJD] = useState('');
   const [isMatching, setIsMatching] = useState(false);
+  const [matchError, setMatchError] = useState(null);
   const [activePortalFilter, setActivePortalFilter] = useState('all'); // 'all' | 'LinkedIn' | 'Naukri'
   const [activeCityFilter, setActiveCityFilter] = useState('all');
   const [searchLocation, setSearchLocation] = useState('India');
@@ -48,8 +50,11 @@ export default function JobMatcher({
   const [copiedLink, setCopiedLink] = useState(false);
 
   const matchedSkills = analysis?.jobMatch?.matchedSkills || [];
+  const partiallyMatchedSkills = analysis?.jobMatch?.partiallyMatchedSkills || [];
   const missingSkills = analysis?.jobMatch?.missingSkills || [];
-  const matchPercentage = analysis?.jobMatch?.matchPercentage || 75;
+  const matchPercentage = analysis?.jobMatch?.matchPercentage ?? 0;
+  const keywordCoverage = analysis?.jobMatch?.keywordCoverage ?? 0;
+  const recommendations = analysis?.jobMatch?.recommendations || [];
 
   // Compute all candidate skill strings in lowercase for quick membership checks
   const candidateSkillSet = useMemo(() => {
@@ -71,8 +76,9 @@ export default function JobMatcher({
   const handleRunMatch = async (overrideJD = null) => {
     const jdText = typeof overrideJD === 'string' ? overrideJD : customJD;
     setIsMatching(true);
+    setMatchError(null);
     try {
-      const res = await analyzeResumeApi(resume, selectedRole, jdText);
+      const res = await analyzeResumeApi(resume, selectedRole, jdText, customJobTitle.trim());
       if (res?.analysis) {
         onAnalysisUpdated(res.analysis);
         if (res.analysis.atsScore >= 80) {
@@ -80,7 +86,7 @@ export default function JobMatcher({
         }
       }
     } catch (err) {
-      console.error('Job match evaluation failed:', err);
+      setMatchError(err.message || 'Unable to compute job compatibility match.');
     } finally {
       setIsMatching(false);
     }
@@ -112,13 +118,12 @@ export default function JobMatcher({
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const sampleRoles = [
+  const sampleRoles = rolesList && rolesList.length > 0 ? rolesList : [
     "Full Stack Developer",
     "Frontend Engineer",
     "Backend Engineer",
-    "DevOps & Cloud Engineer",
-    "Data Scientist & ML",
-    "Software Engineer (Generalist)"
+    "DevOps / Cloud Engineer",
+    "Data Scientist / AI Engineer"
   ];
 
   const locationsList = [
@@ -300,27 +305,49 @@ export default function JobMatcher({
       {/* ---------------------------------------------------- */}
       <div className="pro-card p-6 rounded-2xl border border-slate-800/80 bg-slate-900/60 space-y-5">
         
-        {/* Preset Roles Pills */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-            Target Role Preset
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {sampleRoles.map((roleName) => (
-              <button
-                key={roleName}
-                onClick={() => handleRoleSelect(roleName)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
-                  selectedRole === roleName
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25 border border-blue-500'
-                    : 'bg-slate-950 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
-                }`}
-              >
-                {roleName}
-              </button>
-            ))}
+        {/* Preset Roles Pills & Custom Job Title */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+          <div className="lg:col-span-8">
+            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+              Target Role Preset
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {sampleRoles.map((roleName) => (
+                <button
+                  key={roleName}
+                  onClick={() => handleRoleSelect(roleName)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium transition ${
+                    selectedRole === roleName && !customJobTitle.trim()
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25 border border-blue-500'
+                      : 'bg-slate-950 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                  }`}
+                >
+                  {roleName}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-4">
+            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+              Custom Job Title (Optional)
+            </label>
+            <input
+              type="text"
+              value={customJobTitle}
+              onChange={(e) => setCustomJobTitle(e.target.value)}
+              placeholder="e.g. Staff Distributed Systems Engineer"
+              className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            />
           </div>
         </div>
+
+        {matchError && (
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between">
+            <span>{matchError}</span>
+            <button onClick={() => setMatchError(null)} className="underline text-[11px]">Dismiss</button>
+          </div>
+        )}
 
         {/* Custom Job Description Textarea */}
         <div>
@@ -393,19 +420,19 @@ export default function JobMatcher({
       </div>
 
       {/* ---------------------------------------------------- */}
-      {/* SECTION 3: Matched vs Missing Skill Badges */}
+      {/* SECTION 3: Matched, Partial & Missing Skill Badges   */}
       {/* ---------------------------------------------------- */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         
         {/* Matched Skills */}
         <div className="pro-card p-6 rounded-2xl border border-slate-800/80 bg-slate-900/60">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <h3 className="text-sm font-bold text-white">Detected Matching Keywords</h3>
+              <h3 className="text-sm font-bold text-white">Exact Matched Keywords</h3>
             </div>
             <span className="text-xs text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-              {matchedSkills.length} Present
+              {matchedSkills.length} ({keywordCoverage}%)
             </span>
           </div>
 
@@ -426,6 +453,35 @@ export default function JobMatcher({
           )}
         </div>
 
+        {/* Partially Matched Skills */}
+        <div className="pro-card p-6 rounded-2xl border border-slate-800/80 bg-slate-900/60">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-sky-400" />
+              <h3 className="text-sm font-bold text-white">Partial Overlap Skills</h3>
+            </div>
+            <span className="text-xs text-sky-400 font-semibold bg-sky-500/10 px-2 py-0.5 rounded-md border border-sky-500/20">
+              {partiallyMatchedSkills.length} Related
+            </span>
+          </div>
+
+          {partiallyMatchedSkills.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {partiallyMatchedSkills.map((item, idx) => (
+                <span
+                  key={idx}
+                  title={item.details}
+                  className="px-2.5 py-1 text-xs rounded-lg bg-sky-500/10 text-sky-300 border border-sky-500/20 font-medium"
+                >
+                  {item.name} <span className="opacity-75 text-[10px]">({item.relatedSkill})</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">No indirect technology overlaps detected.</p>
+          )}
+        </div>
+
         {/* Missing Skills */}
         <div className="pro-card p-6 rounded-2xl border border-slate-800/80 bg-slate-900/60">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
@@ -434,7 +490,7 @@ export default function JobMatcher({
               <h3 className="text-sm font-bold text-white">Missing Role Competencies</h3>
             </div>
             <span className="text-xs text-amber-400 font-semibold bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
-              {missingSkills.length} Recommended
+              {missingSkills.length} Missing
             </span>
           </div>
 
@@ -454,7 +510,7 @@ export default function JobMatcher({
           )}
 
           <div className="mt-5 pt-3 border-t border-slate-800 flex justify-between items-center text-xs">
-            <span className="text-slate-400">Want to add missing skills to your learning path?</span>
+            <span className="text-slate-400">Add to learning path?</span>
             <button
               onClick={() => onNavigateTab('roadmap')}
               className="text-blue-400 hover:text-blue-300 font-medium transition"
@@ -465,6 +521,23 @@ export default function JobMatcher({
         </div>
 
       </div>
+
+      {/* Recommendations Strip */}
+      {recommendations.length > 0 && (
+        <div className="pro-card p-5 rounded-2xl border border-slate-800/80 bg-slate-900/60 space-y-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+            <TrendingUp className="w-4 h-4" />
+            <span>Job-Specific Compatibility Recommendations</span>
+          </h3>
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-slate-300">
+            {recommendations.map((rec, i) => (
+              <li key={i} className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                {rec}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* ---------------------------------------------------- */}
       {/* SECTION 4: Featured Tech Openings on LinkedIn & Naukri */}

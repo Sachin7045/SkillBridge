@@ -1,10 +1,11 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { generateToken, authenticateToken } from '../middleware/auth.js';
+import { isMongoConnected, UserModel } from '../db/mongo.js';
 
 const router = express.Router();
 
-// Memory store for user profiles and resumes (production can wire to MongoDB if MONGODB_URI is provided)
+// In-memory store (serves as primary fallback when MongoDB is unavailable or in unit-test mode)
 export const USER_DATABASE = new Map([
   ['candidate@skillbridge.io', {
     id: 'user_sachin_yadav',
@@ -22,17 +23,12 @@ export const USER_DATABASE = new Map([
   }]
 ]);
 export const USER_SAVED_RESUMES = new Map(); // Map<userId, Array<Resume>>
-
-// OTP store for email + password + OTP 2FA flow
-// Map<normalizedEmail, { otp: string, expiresAt: number, passwordHash?: string, isNewUser?: boolean, name?: string }>
 export const OTP_STORE = new Map();
 
-// Generate a secure 6-digit numeric OTP code
 function generate6DigitOtp() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-// Input validation helpers
 function validateEmail(email) {
   return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
@@ -41,13 +37,11 @@ function validatePassword(password) {
   return typeof password === 'string' && password.length >= 6;
 }
 
-// Convert email address into clean, human-readable full name
 export function formatNameFromEmail(email, providedName = '') {
   if (providedName && typeof providedName === 'string' && providedName.trim().length > 1) {
     return providedName.trim();
   }
   const username = String(email || '').split('@')[0] || '';
-  // Clean special characters and numbers: e.g. "sachin.yadav" -> "Sachin Yadav"
   const cleanParts = username
     .replace(/[0-9]+/g, ' ')
     .replace(/[._\-+]/g, ' ')
@@ -67,10 +61,40 @@ export function formatNameFromEmail(email, providedName = '') {
   return 'Candidate';
 }
 
-// --------------------------------------------------------------------------
+async function findUserByEmail(normalizedEmail) {
+  if (isMongoConnected()) {
+    const doc = await UserModel.findOne({ email: normalizedEmail }).lean();
+    if (doc) {
+      return {
+        id: doc.userId,
+        email: doc.email,
+        name: doc.name,
+        passwordHash: doc.passwordHash,
+        createdAt: doc.createdAt
+      };
+    }
+  }
+  return USER_DATABASE.get(normalizedEmail) || null;
+}
+
+async function upsertUser(userObj) {
+  USER_DATABASE.set(userObj.email, userObj);
+  if (isMongoConnected()) {
+    await UserModel.findOneAndUpdate(
+      { email: userObj.email },
+      {
+        userId: userObj.id,
+        email: userObj.email,
+        name: userObj.name,
+        passwordHash: userObj.passwordHash
+      },
+      { upsert: true, returnDocument: 'after' }
+    );
+  }
+  return userObj;
+}
+
 // POST /api/auth/send-otp
-// Step 1: Validate email & password, generate 6-digit OTP code
-// --------------------------------------------------------------------------
 router.post('/send-otp', async (req, res) => {
   try {
     const { email, password, name } = req.body;
@@ -78,39 +102,32 @@ router.post('/send-otp', async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ error: 'Both email and password are required.' });
     }
-
     if (!validateEmail(email)) {
       return res.status(400).json({ error: 'Please provide a valid email address.' });
     }
-
     if (!validatePassword(password)) {
       return res.status(400).json({ error: 'Password must be at least 6 characters in length.' });
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-    const existingUser = USER_DATABASE.get(normalizedEmail);
+    const existingUser = await findUserByEmail(normalizedEmail);
 
     let passwordHash = null;
     let isNewUser = false;
 
     if (existingUser) {
-      // Validate password for existing account
       const isMatch = await bcrypt.compare(password, existingUser.passwordHash);
       if (!isMatch) {
         return res.status(401).json({ error: 'Invalid password. Please verify your credentials.' });
       }
       passwordHash = existingUser.passwordHash;
     } else {
-      // Prepare new user registration via OTP
       isNewUser = true;
-      const saltRounds = 10;
-      passwordHash = await bcrypt.hash(password, saltRounds);
+      passwordHash = await bcrypt.hash(password, 10);
     }
 
-    // Generate 6-digit OTP code (valid for 10 minutes)
     const otp = generate6DigitOtp();
     const expiresAt = Date.now() + 10 * 60 * 1000;
-
     const chosenName = formatNameFromEmail(normalizedEmail, name || existingUser?.name);
 
     OTP_STORE.set(normalizedEmail, {
@@ -121,13 +138,11 @@ router.post('/send-otp', async (req, res) => {
       name: chosenName
     });
 
-    console.log(`[AUTH OTP] Security OTP for ${normalizedEmail}: ${otp}`);
-
     return res.json({
       success: true,
       message: `OTP sent successfully to ${normalizedEmail}.`,
       email: normalizedEmail,
-      otp, // Provided for instant demo/testing preview without needing third-party SMTP setup
+      otp,
       expiresInSeconds: 600
     });
   } catch (err) {
@@ -136,10 +151,7 @@ router.post('/send-otp', async (req, res) => {
   }
 });
 
-// --------------------------------------------------------------------------
 // POST /api/auth/verify-otp
-// Step 2: Verify 6-digit OTP and issue JWT session token
-// --------------------------------------------------------------------------
 router.post('/verify-otp', async (req, res) => {
   try {
     const { email, otp, name } = req.body;
@@ -154,21 +166,17 @@ router.post('/verify-otp', async (req, res) => {
     if (!record) {
       return res.status(400).json({ error: 'No active OTP request found for this email. Please request a new code.' });
     }
-
     if (Date.now() > record.expiresAt) {
       OTP_STORE.delete(normalizedEmail);
       return res.status(400).json({ error: 'OTP has expired. Please request a fresh code.' });
     }
-
-    const cleanInputOtp = String(otp).trim();
-    if (cleanInputOtp !== record.otp) {
+    if (String(otp).trim() !== record.otp) {
       return res.status(400).json({ error: 'Invalid OTP code. Please enter the correct 6-digit code.' });
     }
 
-    // OTP Verified successfully!
     OTP_STORE.delete(normalizedEmail);
 
-    let user = USER_DATABASE.get(normalizedEmail);
+    let user = await findUserByEmail(normalizedEmail);
     const chosenName = (name && String(name).trim().length > 0)
       ? String(name).trim()
       : (record.name && !/^[a-z0-9_.-]+$/i.test(record.name))
@@ -183,15 +191,13 @@ router.post('/verify-otp', async (req, res) => {
         passwordHash: record.passwordHash,
         createdAt: new Date().toISOString()
       };
-      USER_DATABASE.set(normalizedEmail, user);
+      await upsertUser(user);
     } else if (name && String(name).trim().length > 0) {
-      user.name = String(name).trim();
-      USER_DATABASE.set(normalizedEmail, user);
+      user = { ...user, name: String(name).trim() };
+      await upsertUser(user);
     }
 
-    // Issue signed JWT token
     const token = generateToken({ id: user.id, email: user.email, name: user.name });
-
     return res.json({
       success: true,
       message: 'Authentication successful.',
@@ -204,9 +210,7 @@ router.post('/verify-otp', async (req, res) => {
   }
 });
 
-// --------------------------------------------------------------------------
-// POST /api/auth/register (Standard Register Endpoint)
-// --------------------------------------------------------------------------
+// POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
     const { email, password, name } = req.body;
@@ -214,35 +218,29 @@ router.post('/register', async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
-
     if (!validateEmail(email)) {
       return res.status(400).json({ error: 'Please provide a valid email address.' });
     }
-
     if (!validatePassword(password)) {
       return res.status(400).json({ error: 'Password must be at least 6 characters in length.' });
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-    if (USER_DATABASE.has(normalizedEmail)) {
+    const existing = await findUserByEmail(normalizedEmail);
+    if (existing) {
       return res.status(409).json({ error: 'An account with this email address already exists.' });
     }
 
-    // Salt and hash password using bcrypt
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
-
+    const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = {
       id: `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       email: normalizedEmail,
-      name: name ? String(name).trim() : 'SkillBridge User',
+      name: name ? String(name).trim() : formatNameFromEmail(normalizedEmail),
       passwordHash: hashedPassword,
       createdAt: new Date().toISOString()
     };
 
-    USER_DATABASE.set(normalizedEmail, newUser);
-
-    // Issue JWT token without returning passwordHash
+    await upsertUser(newUser);
     const token = generateToken({ id: newUser.id, email: newUser.email, name: newUser.name });
 
     return res.status(201).json({
@@ -257,9 +255,7 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// --------------------------------------------------------------------------
-// POST /api/auth/login (Standard Login Endpoint)
-// --------------------------------------------------------------------------
+// POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
     const { email, password, name } = req.body;
@@ -269,26 +265,23 @@ router.post('/login', async (req, res) => {
     }
 
     const normalizedEmail = String(email).toLowerCase().trim();
-    const user = USER_DATABASE.get(normalizedEmail);
+    const user = await findUserByEmail(normalizedEmail);
 
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    // Verify bcrypt hash
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    // If user provided a name during login, update their profile name dynamically
     if (name && String(name).trim().length > 0) {
       user.name = String(name).trim();
-      USER_DATABASE.set(normalizedEmail, user);
+      await upsertUser(user);
     }
 
     const token = generateToken({ id: user.id, email: user.email, name: user.name });
-
     return res.json({
       success: true,
       message: 'Authentication successful.',
@@ -301,9 +294,7 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// --------------------------------------------------------------------------
-// GET /api/auth/me (Protected route)
-// --------------------------------------------------------------------------
+// GET /api/auth/me
 router.get('/me', authenticateToken, (req, res) => {
   return res.json({
     success: true,
@@ -311,10 +302,8 @@ router.get('/me', authenticateToken, (req, res) => {
   });
 });
 
-// --------------------------------------------------------------------------
-// PUT /api/auth/profile (Update candidate display name)
-// --------------------------------------------------------------------------
-router.put('/profile', authenticateToken, (req, res) => {
+// PUT /api/auth/profile
+router.put('/profile', authenticateToken, async (req, res) => {
   try {
     const { name } = req.body;
     if (!name || String(name).trim().length === 0) {
@@ -322,10 +311,10 @@ router.put('/profile', authenticateToken, (req, res) => {
     }
     const cleanName = String(name).trim();
     const normalizedEmail = req.user.email.toLowerCase().trim();
-    const user = USER_DATABASE.get(normalizedEmail);
+    const user = await findUserByEmail(normalizedEmail);
     if (user) {
       user.name = cleanName;
-      USER_DATABASE.set(normalizedEmail, user);
+      await upsertUser(user);
     }
     const updatedUser = { id: req.user.id, email: req.user.email, name: cleanName };
     const newToken = generateToken(updatedUser);

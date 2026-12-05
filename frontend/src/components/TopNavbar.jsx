@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Search, 
   Bell, 
@@ -38,12 +38,55 @@ export default function TopNavbar({
   currentUser = null,
   onLogout = () => {},
   onOpenAuth = () => {},
-  onUpdateUserName = () => {}
+  onUpdateUserName = () => {},
+  onNavigateTab = () => {}
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchResults, setShowSearchResults] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showThemeMenu, setShowThemeMenu] = useState(false);
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        setShowSearchResults(true);
+      } else if (e.key === 'Escape') {
+        setShowSearchResults(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const searchableItems = [
+    { label: 'Dashboard Overview', category: 'Module', tab: 'overview' },
+    { label: 'Resume Analyzer & ATS Audit', category: 'Module', tab: 'analyzer' },
+    { label: 'Resume Visualizer & Templates', category: 'Module', tab: 'visualizer' },
+    { label: 'Job Matcher & JD Gap Checker', category: 'Module', tab: 'matcher' },
+    { label: 'AI Mock Interviewer (Voice & Text)', category: 'Module', tab: 'interview' },
+    { label: 'Cover Letter Generator', category: 'Module', tab: 'coverletter' },
+    { label: 'Skill Gap & Career Roadmap', category: 'Module', tab: 'roadmap' },
+    { label: 'STAR Bullet Optimizer', category: 'Module', tab: 'bullet' },
+    { label: 'GitHub Profile Analyzer', category: 'Module', tab: 'github' },
+    { label: 'AI Career Advisor Chat', category: 'Module', tab: 'chat' },
+    { label: 'Job Applications Tracker', category: 'Module', tab: 'applications' },
+    { label: 'Settings & Color Themes', category: 'Module', tab: 'settings' },
+    ...[
+      ...(currentResume?.skills?.languages || []),
+      ...(currentResume?.skills?.frameworks || []),
+      ...(currentResume?.skills?.databases || []),
+      ...(currentResume?.skills?.cloudAndDevops || [])
+    ].slice(0, 12).map(sk => ({ label: `Skill: ${sk}`, category: 'Resume Skill', tab: 'visualizer' }))
+  ];
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredResults = q
+    ? searchableItems.filter(item => item.label.toLowerCase().includes(q)).slice(0, 7)
+    : searchableItems.slice(0, 5);
 
   const notifications = [
     { id: 1, title: 'ATS Analysis Complete', desc: 'Experience section optimized for Senior Engineering track.', time: '10m ago' },
@@ -73,16 +116,51 @@ export default function TopNavbar({
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
+            ref={searchInputRef}
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search resumes, competencies, job roles..."
+            onFocus={() => setShowSearchResults(true)}
+            onBlur={() => setTimeout(() => setShowSearchResults(false), 180)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && filteredResults.length > 0) {
+                onNavigateTab(filteredResults[0].tab);
+                setSearchQuery('');
+                setShowSearchResults(false);
+              }
+            }}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setShowSearchResults(true);
+            }}
+            placeholder="Search modules, competencies, ATS tools..."
             className="w-full pl-10 pr-12 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition"
           />
           <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white dark:bg-slate-700 text-[10px] font-mono text-slate-400 border border-slate-200 dark:border-slate-600 shadow-2xs">
             <Command className="w-2.5 h-2.5" />
             <span>K</span>
           </div>
+
+          {showSearchResults && filteredResults.length > 0 && (
+            <div className="absolute left-0 right-0 mt-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-1.5 z-50">
+              {filteredResults.map((item, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onMouseDown={() => {
+                    onNavigateTab(item.tab);
+                    setSearchQuery('');
+                    setShowSearchResults(false);
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                >
+                  <span className="font-medium text-slate-800 dark:text-slate-100">{item.label}</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                    {item.category}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

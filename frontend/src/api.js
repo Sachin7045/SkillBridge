@@ -33,17 +33,23 @@ export async function parseResumeText(text) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text })
   });
-  if (!res.ok) throw new Error('Failed to parse text');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to parse resume text');
+  }
   return res.json();
 }
 
-export async function analyzeResumeApi(resume, targetRole, jobDescription) {
+export async function analyzeResumeApi(resume, targetRole, jobDescription, customJobTitle = '') {
   const res = await fetch(`${API_BASE}/resume/analyze`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resume, targetRole, jobDescription })
+    body: JSON.stringify({ resume, targetRole, jobDescription, customJobTitle })
   });
-  if (!res.ok) throw new Error('Failed to analyze resume');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to analyze resume');
+  }
   return res.json();
 }
 
@@ -243,6 +249,47 @@ export async function deleteUserResume(resumeId, token) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Failed to delete resume');
+  return data;
+}
+
+// Analysis History Persistence API
+export async function fetchAnalysisHistory(token) {
+  const res = await fetch(`${API_BASE}/user-data/analyses`, {
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data.analyses || [];
+}
+
+export async function saveAnalysisToCloud(entry, token) {
+  const res = await fetch(`${API_BASE}/user-data/analyses`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({ entry })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to save analysis entry');
+  return data;
+}
+
+export async function deleteAnalysisFromCloud(id, token) {
+  const res = await fetch(`${API_BASE}/user-data/analyses/${id}`, {
+    method: 'DELETE',
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to delete analysis entry');
+  return data;
+}
+
+export async function fetchGitHubProfileApi(username) {
+  const res = await fetch(`${API_BASE}/github/${encodeURIComponent(username)}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to fetch GitHub profile');
   return data;
 }
 

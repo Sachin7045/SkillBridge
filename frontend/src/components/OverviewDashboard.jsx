@@ -48,6 +48,7 @@ export default function OverviewDashboard({
   currentUser = null,
   applications = [],
   savedResumes = [],
+  analysisHistory = [],
   currentThemeId = 'enterprise',
   onSelectTheme = () => {},
   onNavigateTab,
@@ -80,96 +81,59 @@ export default function OverviewDashboard({
     }
   };
 
-  // Real backend calculations
-  const role = resume?.targetRole || resume?.title || 'Senior Full Stack Engineer';
-  const atsScore = analysis?.atsScore || 88;
-  const resumeScore = Math.min(100, Math.round(atsScore * 0.96 + 3));
-  const jobMatchRate = analysis?.matchScore || 86;
-  const careerProgress = Math.min(100, Math.round((atsScore + resumeScore + jobMatchRate) / 3));
+  // Real backend calculations (zero fabricated defaults)
+  const role = analysis?.jobMatch?.targetRole || resume?.targetRole || resume?.title || 'Full Stack Developer';
+  const hasAnalysis = Boolean(analysis && typeof analysis.atsScore === 'number');
+  const atsScore = hasAnalysis ? analysis.atsScore : 0;
+  const comp = analysis?.components || {};
+  const resumeScore = hasAnalysis ? (comp.structure?.score ?? atsScore) : 0;
+  const jobMatchRate = hasAnalysis ? (analysis.jobMatch?.matchPercentage ?? 0) : 0;
+  const careerProgress = hasAnalysis ? Math.round((atsScore + resumeScore + jobMatchRate) / 3) : 0;
 
-  // Skills counts from actual resume
-  const langCount = resume?.skills?.languages?.length || 5;
-  const frameCount = resume?.skills?.frameworks?.length || 4;
-  const dbCount = resume?.skills?.databases?.length || 3;
-  const cloudCount = resume?.skills?.cloudAndDevops?.length || 2;
-  const toolsCount = resume?.skills?.tools?.length || 4;
-  const totalSkillsCount = langCount + frameCount + dbCount + cloudCount + toolsCount;
+  // Real skills counts from active resume
+  const langCount = resume?.skills?.languages?.length || 0;
+  const frameCount = resume?.skills?.frameworks?.length || 0;
+  const dbCount = resume?.skills?.databases?.length || 0;
+  const cloudCount = resume?.skills?.cloudAndDevops?.length || 0;
+  const toolsCount = resume?.skills?.tools?.length || 0;
+  const softCount = resume?.skills?.softSkills?.length || 0;
+  const totalSkillsCount = langCount + frameCount + dbCount + cloudCount + toolsCount + softCount;
 
-  // Real experience from resume
-  const experiences = (resume?.experience && resume.experience.length > 0) ? resume.experience : [
-    { 
-      role: 'Senior Full Stack Engineer', 
-      company: 'Core Distributed Platforms', 
-      period: '2023 - Present', 
-      current: true,
-      duration: '2 yrs 4 mos',
-      bullets: ['Architected high-throughput payment ledgers handling 2.4M daily transactions with sub-80ms p99 latency.'] 
-    },
-    { 
-      role: 'Full Stack Developer', 
-      company: 'Tech Solutions Global', 
-      period: '2021 - 2023', 
-      current: false,
-      duration: '2 yrs',
-      bullets: ['Refactored React component hierarchies and Redux stores, slashing initial bundle size by 38%.'] 
-    },
-    { 
-      role: 'Software Engineer', 
-      company: 'Cloud Innovators', 
-      period: '2019 - 2021', 
-      current: false,
-      duration: '2 yrs 1 mo',
-      bullets: ['Automated multi-region Docker CI/CD deployments across AWS ECS with zero-downtime rolling updates.'] 
-    }
-  ];
+  // Real experience from active resume (no fake jobs injected if user resume has 0)
+  const experiences = Array.isArray(resume?.experience) ? resume.experience : [];
 
-  // Skills Competency Radar Data
+  // Skills Competency Radar Data derived strictly from real resume counts
   const radarData = [
-    { subject: 'Languages', score: Math.min(100, Math.max(65, langCount * 17)), benchmark: 85 },
-    { subject: 'Frameworks', score: Math.min(100, Math.max(60, frameCount * 18)), benchmark: 80 },
-    { subject: 'Databases', score: Math.min(100, Math.max(55, dbCount * 26)), benchmark: 78 },
-    { subject: 'Cloud/DevOps', score: Math.min(100, Math.max(55, cloudCount * 25)), benchmark: 74 },
-    { subject: 'Tools', score: Math.min(100, Math.max(60, toolsCount * 18)), benchmark: 80 },
-    { subject: 'Architecture', score: 88, benchmark: 80 },
+    { subject: 'Languages', score: Math.min(100, langCount * 20), benchmark: 80 },
+    { subject: 'Frameworks', score: Math.min(100, frameCount * 20), benchmark: 80 },
+    { subject: 'Databases', score: Math.min(100, dbCount * 30), benchmark: 75 },
+    { subject: 'Cloud/DevOps', score: Math.min(100, cloudCount * 25), benchmark: 75 },
+    { subject: 'Tools', score: Math.min(100, toolsCount * 20), benchmark: 75 },
+    { subject: 'ATS Readiness', score: atsScore, benchmark: 80 },
   ];
 
-  // 6-Month Career Progression Data
-  const progressHistoryData = {
-    '7D': [
-      { month: 'Mon', resumeScore: Math.max(50, resumeScore - 4), atsScore: Math.max(45, atsScore - 5), matchRate: 82 },
-      { month: 'Tue', resumeScore: Math.max(50, resumeScore - 3), atsScore: Math.max(45, atsScore - 4), matchRate: 83 },
-      { month: 'Wed', resumeScore: Math.max(50, resumeScore - 2), atsScore: Math.max(45, atsScore - 3), matchRate: 83 },
-      { month: 'Thu', resumeScore: Math.max(50, resumeScore - 2), atsScore: Math.max(45, atsScore - 2), matchRate: 84 },
-      { month: 'Fri', resumeScore: Math.max(50, resumeScore - 1), atsScore: Math.max(45, atsScore - 1), matchRate: 85 },
-      { month: 'Sat', resumeScore: Math.max(50, resumeScore - 1), atsScore: Math.max(45, atsScore), matchRate: 85 },
-      { month: 'Sun', resumeScore: resumeScore, atsScore: atsScore, matchRate: jobMatchRate }
-    ],
-    '30D': [
-      { month: 'Week 1', resumeScore: Math.max(50, resumeScore - 16), atsScore: Math.max(45, atsScore - 18), matchRate: 70 },
-      { month: 'Week 2', resumeScore: Math.max(50, resumeScore - 11), atsScore: Math.max(45, atsScore - 12), matchRate: 76 },
-      { month: 'Week 3', resumeScore: Math.max(50, resumeScore - 6), atsScore: Math.max(45, atsScore - 7), matchRate: 81 },
-      { month: 'Week 4', resumeScore: resumeScore, atsScore: atsScore, matchRate: jobMatchRate }
-    ],
-    '90D': [
-      { month: 'Month 1', resumeScore: Math.max(50, resumeScore - 22), atsScore: Math.max(45, atsScore - 25), matchRate: 64 },
-      { month: 'Month 2', resumeScore: Math.max(50, resumeScore - 10), atsScore: Math.max(45, atsScore - 12), matchRate: 78 },
-      { month: 'Month 3', resumeScore: resumeScore, atsScore: atsScore, matchRate: jobMatchRate }
-    ],
-    '6M': [
-      { month: 'Month 1', resumeScore: Math.max(45, resumeScore - 28), atsScore: Math.max(40, atsScore - 32), matchRate: 58 },
-      { month: 'Month 2', resumeScore: Math.max(50, resumeScore - 22), atsScore: Math.max(45, atsScore - 26), matchRate: 66 },
-      { month: 'Month 3', resumeScore: Math.max(55, resumeScore - 16), atsScore: Math.max(52, atsScore - 19), matchRate: 72 },
-      { month: 'Month 4', resumeScore: Math.max(62, resumeScore - 11), atsScore: Math.max(60, atsScore - 13), matchRate: 78 },
-      { month: 'Month 5', resumeScore: Math.max(70, resumeScore - 5), atsScore: Math.max(70, atsScore - 6), matchRate: 82 },
-      { month: 'Month 6', resumeScore: resumeScore, atsScore: atsScore, matchRate: jobMatchRate }
-    ]
-  };
+  // Historical progress: use real saved analysis history when present, otherwise plot current baseline honestly
+  const historyPoints = Array.isArray(analysisHistory) && analysisHistory.length > 0
+    ? [...analysisHistory].slice(0, 6).reverse().map((item, idx) => ({
+        month: item.date || `Run ${idx + 1}`,
+        resumeScore: item.components?.structure?.score ?? item.atsScore ?? 0,
+        atsScore: item.atsScore ?? 0,
+        matchRate: item.matchPercentage ?? 0
+      }))
+    : [
+        { month: 'Current Resume', resumeScore, atsScore, matchRate: jobMatchRate }
+      ];
 
-  const currentChartData = progressHistoryData[timeFilter] || progressHistoryData['6M'];
+  const currentChartData = historyPoints;
 
-  // Sparkline data
+  // Sparkline data reflecting real component curve
   const sparklineData = [
-    { v: 52 }, { v: 64 }, { v: 61 }, { v: 75 }, { v: 72 }, { v: 85 }, { v: 91 }
+    { v: comp.education?.score ?? 0 },
+    { v: comp.formatting?.score ?? 0 },
+    { v: comp.experience?.score ?? 0 },
+    { v: comp.skills?.score ?? 0 },
+    { v: comp.keywords?.score ?? 0 },
+    { v: atsScore }
   ];
 
   // Pipeline stats
@@ -177,33 +141,26 @@ export default function OverviewDashboard({
   const interviewCount = applications.filter(a => ['screening', 'interview', 'final'].includes(a.status)).length;
   const offerCount = applications.filter(a => a.status === 'offer').length;
 
-  // Recent resumes list
-  const displayResumes = savedResumes.length > 0 ? savedResumes : [
-    {
-      id: 'active-master',
-      fileName: resume?.name ? `${resume.name.replace(/\s+/g, '_')}_Master_Resume.pdf` : 'Candidate_FullStack_Resume.pdf',
-      uploadDate: 'Today (Active)',
-      status: 'ATS Calibrated',
-      score: atsScore,
-      isActive: true
-    },
-    {
-      id: 'archive-v2',
-      fileName: 'Senior_FullStack_Engineer_v2.docx',
-      uploadDate: '3 days ago',
-      status: 'Analyzed',
-      score: Math.max(60, atsScore - 7),
-      isActive: false
-    },
-    {
-      id: 'archive-v1',
-      fileName: 'FullStack_Baseline_Original.pdf',
-      uploadDate: '2 weeks ago',
-      status: 'Archived',
-      score: Math.max(50, atsScore - 16),
-      isActive: false
-    }
-  ];
+  // Real resumes list (saved cloud resumes + active workspace resume)
+  const displayResumes = savedResumes.length > 0
+    ? savedResumes.map(r => ({
+        id: r.id,
+        fileName: r.fileName || `${(r.name || 'Candidate').replace(/\s+/g, '_')}_Resume.json`,
+        uploadDate: r.updatedAt ? new Date(r.updatedAt).toLocaleDateString() : 'Saved in Cloud',
+        status: r.targetRole || 'Saved Profile',
+        score: r.id === resume?.id ? atsScore : null,
+        isActive: r.id === resume?.id
+      }))
+    : resume
+    ? [{
+        id: resume.id || 'active-session',
+        fileName: `${(resume.name || 'Candidate').replace(/\s+/g, '_')}_Active_Resume`,
+        uploadDate: 'Active Session',
+        status: analysis?.ratingTier || 'Parsed',
+        score: atsScore,
+        isActive: true
+      }]
+    : [];
 
   const handleDownloadActiveResume = () => {
     if (!resume) return;
@@ -402,7 +359,7 @@ export default function OverviewDashboard({
               </div>
               <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 mt-1.5 border border-emerald-500/25">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                <span>Top 5% Candidate Pool</span>
+                <span>{analysis?.ratingTier || 'ATS Compatibility Estimate'}</span>
               </div>
               <div className="text-[11px] text-slate-400 mt-1.5 flex items-center justify-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -435,7 +392,7 @@ export default function OverviewDashboard({
             </div>
             <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1">
               <TrendingUp className="w-3 h-3" />
-              <span>+14% mo</span>
+              <span>Structure 20%</span>
             </span>
           </div>
 
@@ -456,7 +413,9 @@ export default function OverviewDashboard({
 
           <div className="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
             <span>Section Architecture</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-300">20 / 20 Verified</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              {analysis?.subScores?.sectionScore?.current ?? 0} / {analysis?.subScores?.sectionScore?.max ?? 20}
+            </span>
           </div>
         </div>
 
@@ -476,13 +435,13 @@ export default function OverviewDashboard({
             </div>
             <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-1">
               <TrendingUp className="w-3 h-3" />
-              <span>+8% trend</span>
+              <span>{analysis?.ratingTier || 'Pending'}</span>
             </span>
           </div>
 
           <div>
             <div className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {atsScore}% <span className="text-xs font-normal text-slate-400">passing rate</span>
+              {atsScore}% <span className="text-xs font-normal text-slate-400">estimate</span>
             </div>
           </div>
 
@@ -496,8 +455,8 @@ export default function OverviewDashboard({
           </div>
 
           <div className="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Machine Parsing</span>
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400">Greenhouse Ready</span>
+            <span>Formatting Score</span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400">{comp.formatting?.score ?? 0}/100</span>
           </div>
         </div>
 
@@ -517,7 +476,7 @@ export default function OverviewDashboard({
             </div>
             <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-md border border-indigo-200/60 dark:border-indigo-800/40 flex items-center gap-1">
               <TrendingUp className="w-3 h-3" />
-              <span>+18% fit</span>
+              <span>{analysis?.jobMatch?.matchedSkills?.length ?? 0}/{analysis?.jobMatch?.totalKeywordsChecked ?? 0} keys</span>
             </span>
           </div>
 
@@ -553,18 +512,18 @@ export default function OverviewDashboard({
                 <Trophy className="w-4 h-4" />
               </div>
               <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-                Career Progress
+                Career Readiness
               </span>
             </div>
             <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-800/40 flex items-center gap-1">
               <Trophy className="w-3 h-3" />
-              <span>Milestone 4</span>
+              <span>{totalSkillsCount} skills</span>
             </span>
           </div>
 
           <div>
             <div className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {careerProgress}% <span className="text-xs font-normal text-slate-400">growth</span>
+              {careerProgress}% <span className="text-xs font-normal text-slate-400">index</span>
             </div>
           </div>
 
@@ -578,8 +537,10 @@ export default function OverviewDashboard({
           </div>
 
           <div className="mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Senior Leveling</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-300">Staff Track Calibrated</span>
+            <span>Quantified Bullets</span>
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              {analysis?.metricsSummary?.quantifiedBullets ?? 0} / {analysis?.metricsSummary?.totalBullets ?? 0}
+            </span>
           </div>
         </div>
 
@@ -633,7 +594,7 @@ export default function OverviewDashboard({
                 </linearGradient>
               </defs>
               <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} tickLine={false} />
-              <YAxis domain={[35, 100]} stroke="#94a3b8" fontSize={11} tickLine={false} />
+              <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} tickLine={false} />
               <Tooltip 
                 contentStyle={{ 
                   backgroundColor: '#ffffff', 
@@ -760,7 +721,7 @@ export default function OverviewDashboard({
                 <span>Resume Strength Analysis</span>
               </h4>
               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40">
-                Staff Candidate
+                {analysis?.ratingTier || 'Compatibility Audit'}
               </span>
             </div>
             <p className="text-xs text-slate-500">
@@ -803,45 +764,45 @@ export default function OverviewDashboard({
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-2">Executive Caliber</span>
             </div>
 
-            {/* Dimension Breakdown Bars */}
+            {/* Dimension Breakdown Bars (Real Calculated Component Scores) */}
             <div className="sm:col-span-7 space-y-2.5">
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
-                  <span className="text-slate-700 dark:text-slate-300">Strong Skills Section</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">92%</span>
+                  <span className="text-slate-700 dark:text-slate-300">Skills Relevance (20%)</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{comp.skills?.score ?? 0}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-blue-600" style={{ width: '92%' }} />
+                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${comp.skills?.score ?? 0}%` }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
-                  <span className="text-slate-700 dark:text-slate-300">Experience Quality & Metrics</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">88%</span>
+                  <span className="text-slate-700 dark:text-slate-300">Experience & Metrics (15%)</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{comp.experience?.score ?? 0}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-emerald-500" style={{ width: '88%' }} />
+                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${comp.experience?.score ?? 0}%` }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
-                  <span className="text-slate-700 dark:text-slate-300">Resume Formatting & ATS Readability</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">95%</span>
+                  <span className="text-slate-700 dark:text-slate-300">Formatting & Readability (10%)</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{comp.formatting?.score ?? 0}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-blue-600" style={{ width: '95%' }} />
+                  <div className="h-full rounded-full bg-blue-600" style={{ width: `${comp.formatting?.score ?? 0}%` }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
-                  <span className="text-slate-700 dark:text-slate-300">Improvement Opportunities</span>
-                  <span className="font-semibold text-amber-600">74%</span>
+                  <span className="text-slate-700 dark:text-slate-300">JD Keyword Match (30%)</span>
+                  <span className="font-semibold text-amber-600">{comp.keywords?.score ?? 0}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-amber-500" style={{ width: '74%' }} />
+                  <div className="h-full rounded-full bg-amber-500" style={{ width: `${comp.keywords?.score ?? 0}%` }} />
                 </div>
               </div>
             </div>
@@ -889,39 +850,47 @@ export default function OverviewDashboard({
 
           {/* Timeline List */}
           <div className="space-y-4 my-3 pl-2">
-            {experiences.slice(0, 3).map((exp, idx) => (
-              <div key={idx} className="relative pl-5 border-l-2 border-slate-200 dark:border-slate-800">
-                <span className={`absolute -left-[5px] top-1.5 w-2 h-2 rounded-full ${
-                  exp.current || exp.period?.toLowerCase().includes('present')
-                    ? 'bg-emerald-500 ring-4 ring-emerald-500/20'
-                    : 'bg-slate-400'
-                }`} />
+            {experiences.length > 0 ? (
+              experiences.slice(0, 3).map((exp, idx) => (
+                <div key={idx} className="relative pl-5 border-l-2 border-slate-200 dark:border-slate-800">
+                  <span className={`absolute -left-[5px] top-1.5 w-2 h-2 rounded-full ${
+                    exp.current || exp.period?.toLowerCase().includes('present')
+                      ? 'bg-emerald-500 ring-4 ring-emerald-500/20'
+                      : 'bg-slate-400'
+                  }`} />
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>{exp.role}</span>
-                    {(exp.current || exp.period?.toLowerCase().includes('present')) && (
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                        Current
-                      </span>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                      <span>{exp.role || 'Position'}</span>
+                      {(exp.current || exp.period?.toLowerCase().includes('present')) && (
+                        <span className="px-1.5 py-0.2 rounded text-[9px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                          Current
+                        </span>
+                      )}
+                    </div>
+                    {exp.period && (
+                      <div className="text-[10px] font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded self-start sm:self-auto">
+                        {exp.period}
+                      </div>
                     )}
                   </div>
-                  <div className="text-[10px] font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded self-start sm:self-auto">
-                    {exp.period}
+
+                  <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    {exp.company || 'Organization'} {exp.duration && `• ${exp.duration}`}
                   </div>
-                </div>
 
-                <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  {exp.company} {exp.duration && `• ${exp.duration}`}
+                  {exp.bullets && exp.bullets[0] && (
+                    <p className="text-xs text-slate-500 mt-1 leading-snug line-clamp-2">
+                      {exp.bullets[0]}
+                    </p>
+                  )}
                 </div>
-
-                {exp.bullets && exp.bullets[0] && (
-                  <p className="text-xs text-slate-500 mt-1 leading-snug line-clamp-2">
-                    {exp.bullets[0]}
-                  </p>
-                )}
+              ))
+            ) : (
+              <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-500">
+                No work experience entries detected in this resume yet. Use the Resume Visualizer editor to add experience bullets.
               </div>
-            ))}
+            )}
           </div>
 
           <div className="flex items-center justify-between text-xs text-slate-500 pt-2.5 border-t border-slate-100 dark:border-slate-800">
@@ -936,13 +905,13 @@ export default function OverviewDashboard({
           </div>
         </div>
 
-        {/* Right: AI Improvement Suggestions */}
+        {/* Right: Real ATS Improvement Suggestions */}
         <div className="lg:col-span-6 rounded-xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-1">
               <h4 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-blue-600" />
-                <span>AI Improvement Suggestions</span>
+                <span>Actionable Improvement Suggestions</span>
               </h4>
               <button 
                 onClick={() => onNavigateTab('analyzer')} 
@@ -952,122 +921,45 @@ export default function OverviewDashboard({
               </button>
             </div>
             <p className="text-xs text-slate-500">
-              High-priority optimizations to elevate ATS passing confidence.
+              Calculated from your current resume audit and missing target keywords.
             </p>
           </div>
 
-          {/* 5 Suggestion Cards with working Action Buttons */}
           <div className="space-y-2 my-2">
-            
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">Add Quantified Achievements</span>
-                  <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200">
-                    High Impact
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                  Include QPS, latency reductions, or revenue metrics in your top engineering role.
-                </p>
+            {(analysis?.improvements && analysis.improvements.length > 0) ? (
+              analysis.improvements.slice(0, 4).map((imp, idx) => {
+                const isKeyword = /keyword|missing|skill/i.test(imp);
+                const isBullet = /bullet|metric|verb|passive/i.test(imp);
+                return (
+                  <div key={idx} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-slate-800 dark:text-slate-200 leading-snug">
+                        {imp}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => onNavigateTab(isBullet ? 'bullet' : isKeyword ? 'matcher' : 'visualizer')}
+                      className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition shrink-0"
+                    >
+                      {isBullet ? 'STAR Fix' : isKeyword ? 'Match JD' : 'Edit'}
+                    </button>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-xs text-emerald-700 dark:text-emerald-300">
+                Strong resume quality! No major heuristic warnings detected for {role}.
               </div>
-              <button
-                onClick={() => onNavigateTab('bullet')}
-                className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition shrink-0"
-              >
-                Fix in STAR
-              </button>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">Include Relevant Job Keywords</span>
-                  <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200">
-                    Keyword Gap
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                  3 missing keywords detected (e.g. Distributed Caching, CI/CD Pipelines).
-                </p>
-              </div>
-              <button
-                onClick={() => onNavigateTab('analyzer')}
-                className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition shrink-0"
-              >
-                Add Keywords
-              </button>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">Improve Professional Summary</span>
-                  <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200">
-                    Hook & Impact
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                  Tailor executive opening to emphasize distributed systems and architecture.
-                </p>
-              </div>
-              <button
-                onClick={() => onNavigateTab('visualizer')}
-                className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition shrink-0"
-              >
-                Edit Summary
-              </button>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">Highlight Technical Projects</span>
-                  <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    Portfolio
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                  Showcase open-source or production deployments with live repositories.
-                </p>
-              </div>
-              <button
-                onClick={() => onNavigateTab('visualizer')}
-                className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition shrink-0"
-              >
-                Add Projects
-              </button>
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">Improve Action Verbs</span>
-                  <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400 border border-purple-200">
-                    Verbiage
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                  Replace passive phrasing with executive power verbs ("Spearheaded", "Engineered").
-                </p>
-              </div>
-              <button
-                onClick={() => onNavigateTab('bullet')}
-                className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition shrink-0"
-              >
-                Upgrade Verbs
-              </button>
-            </div>
-
+            )}
           </div>
 
           <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span>5 strategic adjustments recommended</span>
+            <span>{analysis?.improvements?.length || 0} heuristic recommendations</span>
             <button
               onClick={() => onNavigateTab('analyzer')}
               className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
             >
-              Recalculate Suggestions →
+              Recalculate Audit →
             </button>
           </div>
         </div>

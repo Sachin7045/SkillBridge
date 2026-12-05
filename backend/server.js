@@ -5,10 +5,11 @@ import dotenv from 'dotenv';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 
-// Routes and Middleware
+// Routes, DB, and Middleware
 import authRoutes from './routes/auth.js';
 import userDataRoutes from './routes/userData.js';
 import { optionalAuth } from './middleware/auth.js';
+import { connectMongoDB, isMongoConnected } from './db/mongo.js';
 
 // Services and Data
 import { SAMPLE_RESUMES } from './data/sampleResumes.js';
@@ -74,7 +75,7 @@ app.use(express.json({ limit: '5mb' }));
 const storage = multer.memoryStorage();
 const upload = multer({
   storage,
-  limits: { fileSize: 8 * 1024 * 1024 }, // 8MB limit
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
   fileFilter: (req, file, cb) => {
     const allowedMimes = [
       'application/pdf',
@@ -82,14 +83,16 @@ const upload = multer({
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'application/msword'
     ];
-    const allowedExtensions = ['.pdf', '.docx', '.doc', '.txt'];
+    const allowedExtensions = ['.pdf', '.docx', '.txt'];
     const fileNameLower = file.originalname.toLowerCase();
     const hasValidExt = allowedExtensions.some(ext => fileNameLower.endsWith(ext));
 
     if (allowedMimes.includes(file.mimetype) || hasValidExt) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Only PDF and DOCX documents are accepted.'));
+      const err = new Error('Unsupported file type. Only PDF, DOCX, and TXT documents are accepted.');
+      err.statusCode = 400;
+      cb(err);
     }
   }
 });
@@ -145,6 +148,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'online',
     platform: 'SkillBridge API',
+    database: isMongoConnected() ? 'mongodb' : 'memory',
     timestamp: new Date().toISOString(),
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY)
   });
@@ -184,10 +188,15 @@ app.post('/api/resume/upload', optionalAuth, upload.single('file'), async (req, 
 
     // Prevent path traversal on original filename
     const sanitizedFilename = originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const parsedResume = await parseResumeFile(buffer, mimetype, sanitizedFilename);
-    
+    let parsedResume;
+    try {
+      parsedResume = await parseResumeFile(buffer, mimetype, sanitizedFilename);
+    } catch (parseErr) {
+      return res.status(400).json({ error: parseErr.message || 'Failed to extract readable resume text.' });
+    }
+
     // Automatically attach an initial analysis
-    const analysis = analyzeResume(parsedResume, parsedResume.targetRole || "Full Stack Developer");
+    const analysis = analyzeResume(parsedResume, parsedResume.targetRole || 'Full Stack Developer');
 
     res.json({
       success: true,
@@ -204,11 +213,11 @@ app.post('/api/resume/upload', optionalAuth, upload.single('file'), async (req, 
 app.post('/api/resume/parse-text', (req, res) => {
   try {
     const { text } = req.body;
-    if (!text || String(text).trim().length === 0) {
-      return res.status(400).json({ error: 'Text content required' });
+    if (!text || String(text).trim().length < 15) {
+      return res.status(400).json({ error: 'Please paste at least 15 characters of resume text.' });
     }
     const parsed = extractResumeStructure(String(text));
-    const analysis = analyzeResume(parsed, parsed.targetRole || "Full Stack Developer");
+    const analysis = analyzeResume(parsed, parsed.targetRole || 'Full Stack Developer');
     res.json({ success: true, resume: parsed, analysis });
   } catch (err) {
     res.status(500).json({ error: 'Failed to parse resume text', details: err.message });
@@ -218,12 +227,12 @@ app.post('/api/resume/parse-text', (req, res) => {
 // Deep ATS Analysis & Job Description Match
 app.post('/api/resume/analyze', (req, res) => {
   try {
-    const { resume, targetRole, jobDescription } = req.body;
-    if (!resume) {
+    const { resume, targetRole, jobDescription, customJobTitle } = req.body;
+    if (!resume || typeof resume !== 'object') {
       return res.status(400).json({ error: 'Resume data required' });
     }
 
-    const analysis = analyzeResume(resume, targetRole, jobDescription);
+    const analysis = analyzeResume(resume, targetRole, jobDescription, customJobTitle);
     res.json({ success: true, analysis });
   } catch (err) {
     res.status(500).json({ error: 'Failed to analyze resume', details: err.message });
@@ -331,24 +340,81 @@ app.post('/api/career/chat', async (req, res) => {
   }
 });
 
+// Real Public GitHub Profile & Repository Analyzer (No hardcoded fake commits)
+app.get('/api/github/:username', async (req, res) => {
+  try {
+    const rawUser = String(req.params.username || '').trim().replace(/^@/, '');
+    if (!rawUser || !/^[a-zA-Z0-9-]+$/.test(rawUser)) {
+      return res.status(400).json({ error: 'Valid GitHub username is required.' });
+    }
+
+    const headers = { 'Accept': 'application/vnd.github+json', 'User-Agent': 'SkillBridge-Analyzer' };
+    const [profileRes, reposRes] = await Promise.all([
+      fetch(`https://api.github.com/users/${encodeURIComponent(rawUser)}`, { headers }),
+      fetch(`https://api.github.com/users/${encodeURIComponent(rawUser)}/repos?sort=updated&per_page=10`, { headers })
+    ]);
+
+    if (profileRes.status === 404) {
+      return res.status(404).json({ error: `GitHub user '${rawUser}' was not found.` });
+    }
+    if (!profileRes.ok) {
+      return res.status(502).json({ error: `GitHub API returned status ${profileRes.status}. Rate limit may apply.` });
+    }
+
+    const profile = await profileRes.json();
+    const repos = reposRes.ok ? await reposRes.json() : [];
+    const totalStars = Array.isArray(repos) ? repos.reduce((sum, r) => sum + (r.stargazers_count || 0), 0) : 0;
+    const languages = Array.from(new Set((Array.isArray(repos) ? repos : []).map(r => r.language).filter(Boolean)));
+
+    return res.json({
+      success: true,
+      profile: {
+        login: profile.login,
+        name: profile.name || profile.login,
+        avatarUrl: profile.avatar_url,
+        bio: profile.bio || '',
+        publicRepos: profile.public_repos || 0,
+        followers: profile.followers || 0,
+        following: profile.following || 0,
+        htmlUrl: profile.html_url,
+        totalStars,
+        topLanguages: languages,
+        recentRepos: (Array.isArray(repos) ? repos : []).slice(0, 6).map(r => ({
+          name: r.name,
+          description: r.description || '',
+          language: r.language || 'Unknown',
+          stars: r.stargazers_count || 0,
+          forks: r.forks_count || 0,
+          url: r.html_url,
+          updatedAt: r.updated_at
+        }))
+      }
+    });
+  } catch (err) {
+    return res.status(502).json({ error: 'Unable to reach GitHub API.', details: err.message });
+  }
+});
+
 // Centralized Secure Error Handler (Never leaks sensitive stack traces to client)
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: 'Uploaded file exceeds the maximum 8MB limit.' });
+      return res.status(400).json({ error: 'Uploaded file exceeds the maximum 10MB limit.' });
     }
     return res.status(400).json({ error: `File upload error: ${err.message}` });
   }
 
+  const statusCode = err.statusCode || 500;
   const isDev = process.env.NODE_ENV !== 'production';
-  return res.status(500).json({
+  return res.status(statusCode).json({
     error: err.message || 'An internal server error occurred.',
-    ...(isDev ? { stack: err.stack } : {})
+    ...(isDev && statusCode >= 500 ? { stack: err.stack } : {})
   });
 });
 
 if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
-  const startServer = (portToTry) => {
+  const startServer = async (portToTry) => {
+    await connectMongoDB();
     const server = app.listen(portToTry, () => {
       console.log(`SkillBridge Backend running on http://localhost:${portToTry}`);
     });
@@ -362,6 +428,8 @@ if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
     });
   };
   startServer(PORT);
+} else if (process.env.VERCEL) {
+  connectMongoDB();
 }
 
 export default app;

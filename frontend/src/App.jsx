@@ -20,6 +20,7 @@ import SkillBridgeLanding from './components/SkillBridgeLanding';
 import LoginPage from './components/LoginPage';
 import JobApplications from './components/JobApplications';
 import CareerChatbot from './components/CareerChatbot';
+import GitHubAnalyzer from './components/GitHubAnalyzer';
 
 // Modals & Feedback
 import UploadModal from './components/UploadModal';
@@ -41,7 +42,10 @@ import {
   fetchUserApplications,
   saveApplicationToCloud,
   deleteApplicationFromCloud,
-  updateUserProfileApi
+  updateUserProfileApi,
+  fetchAnalysisHistory,
+  saveAnalysisToCloud,
+  deleteAnalysisFromCloud
 } from './api';
 import { Sparkles, ShieldCheck, FileText, GitBranch } from 'lucide-react';
 import { getThemeById, applyThemeToDocument } from './utils/themes';
@@ -141,6 +145,13 @@ export default function App() {
   const [analysis, setAnalysis] = useState(null);
   const [rolesList, setRolesList] = useState([]);
   const [savedResumes, setSavedResumes] = useState([]);
+  const [analysisHistory, setAnalysisHistory] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('skillbridge_saved_analyses') || '[]');
+    } catch {
+      return [];
+    }
+  });
   // Keyword highlights shared between Highlights panel and Resume Visualizer
   const [highlightKeywords, setHighlightKeywords] = useState([]);
   
@@ -390,6 +401,17 @@ export default function App() {
               } catch (e) {
                 console.warn('Could not fetch saved applications:', e);
               }
+
+              // Fetch user's saved analysis history from MongoDB
+              try {
+                const cloudAnalyses = await fetchAnalysisHistory(token);
+                if (Array.isArray(cloudAnalyses) && cloudAnalyses.length > 0) {
+                  setAnalysisHistory(cloudAnalyses);
+                  localStorage.setItem('skillbridge_saved_analyses', JSON.stringify(cloudAnalyses));
+                }
+              } catch (e) {
+                console.warn('Could not fetch analysis history:', e);
+              }
             }
           } catch {
             localStorage.removeItem('skillbridge_auth_token');
@@ -448,6 +470,45 @@ export default function App() {
         }
       } catch (e) {
         console.warn('Could not fetch saved applications:', e);
+      }
+
+      try {
+        const cloudAnalyses = await fetchAnalysisHistory(token);
+        if (Array.isArray(cloudAnalyses) && cloudAnalyses.length > 0) {
+          setAnalysisHistory(cloudAnalyses);
+          localStorage.setItem('skillbridge_saved_analyses', JSON.stringify(cloudAnalyses));
+        }
+      } catch (e) {
+        console.warn('Could not fetch analysis history:', e);
+      }
+    }
+  };
+
+  const handleSaveAnalysisEntry = async (entry) => {
+    setAnalysisHistory(prev => {
+      const updated = [entry, ...prev.filter(a => a.id !== entry.id)].slice(0, 25);
+      localStorage.setItem('skillbridge_saved_analyses', JSON.stringify(updated));
+      return updated;
+    });
+    const token = authToken || localStorage.getItem('skillbridge_auth_token');
+    if (token) {
+      await saveAnalysisToCloud(entry, token);
+    }
+    addToast({ type: 'success', title: 'Audit Saved', message: `Saved ATS report (${entry.atsScore}/100) to history.` });
+  };
+
+  const handleDeleteAnalysisEntry = async (id) => {
+    setAnalysisHistory(prev => {
+      const updated = prev.filter(a => a.id !== id);
+      localStorage.setItem('skillbridge_saved_analyses', JSON.stringify(updated));
+      return updated;
+    });
+    const token = authToken || localStorage.getItem('skillbridge_auth_token');
+    if (token) {
+      try {
+        await deleteAnalysisFromCloud(id, token);
+      } catch (err) {
+        addToast({ type: 'error', title: 'Delete Notice', message: err.message || 'Could not remove from server.' });
       }
     }
   };
@@ -516,7 +577,11 @@ export default function App() {
         message: `Loaded ${sample.name}'s verified career history.`
       });
     } catch (err) {
-      console.error(err);
+      addToast({
+        type: 'error',
+        title: 'Analysis Failed',
+        message: err.message || 'Could not analyze selected sample profile.'
+      });
     }
   };
 
@@ -547,6 +612,7 @@ export default function App() {
         title: 'Upload Failed',
         message: err.message || 'Could not parse resume file.'
       });
+      throw err;
     }
   };
 
@@ -561,7 +627,11 @@ export default function App() {
         message: 'ATS score and taxonomy updated.'
       });
     } catch (err) {
-      console.error(err);
+      addToast({
+        type: 'error',
+        title: 'Re-analysis Error',
+        message: err.message || 'Changes saved locally, but ATS recalculation failed.'
+      });
     }
   };
 
@@ -667,7 +737,7 @@ export default function App() {
         }}
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
-        atsScore={analysis?.atsScore || 78}
+        atsScore={analysis?.atsScore ?? 0}
         currentUser={currentUser}
         currentResume={currentResume}
         currentThemeId={currentThemeId}
@@ -708,6 +778,7 @@ export default function App() {
           onLogout={handleLogout}
           onOpenAuth={() => setActiveTab('login')}
           onUpdateUserName={handleUpdateUserName}
+          onNavigateTab={(tab) => setActiveTab(tab)}
         />
 
         {/* Content Container */}
@@ -722,6 +793,7 @@ export default function App() {
                   currentUser={currentUser}
                   applications={applications}
                   savedResumes={savedResumes}
+                  analysisHistory={analysisHistory}
                   currentThemeId={currentThemeId}
                   onSelectTheme={handleSelectTheme}
                   onNavigateTab={(tab) => {
@@ -783,6 +855,10 @@ export default function App() {
                   onNavigateToRoadmap={() => setActiveTab('roadmap')}
                   onNavigateToOptimizer={() => setActiveTab('bullet')}
                   onNavigateToMatcher={() => setActiveTab('matcher')}
+                  onOpenUpload={() => setIsUploadOpen(true)}
+                  analysisHistory={analysisHistory}
+                  onSaveAnalysisEntry={handleSaveAnalysisEntry}
+                  onDeleteAnalysisEntry={handleDeleteAnalysisEntry}
                 />
               </motion.div>
             )}
@@ -875,37 +951,9 @@ export default function App() {
               </motion.div>
             )}
 
-            {activeTab === 'github' && currentResume && (
+            {activeTab === 'github' && (
               <motion.div key="github" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <div className="rounded-3xl p-6 bg-slate-900 border border-slate-800 shadow-2xl space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                        <GitBranch className="w-5 h-5 text-blue-400" />
-                        <span>GitHub Repository & Codebase Analysis</span>
-                      </h2>
-                      <p className="text-xs text-slate-400 mt-1">Analysis of open-source contributions, commit velocity, and language taxonomy.</p>
-                    </div>
-                    <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-semibold border border-emerald-500/20">Active Analysis</span>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                    <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-                      <div className="text-xs text-slate-400">Total Commits (Last 12M)</div>
-                      <div className="text-2xl font-black text-white mt-1">428</div>
-                      <div className="text-[11px] text-emerald-400 mt-1 font-semibold">Top 15% in Full Stack</div>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-                      <div className="text-xs text-slate-400">Primary Codebase Stack</div>
-                      <div className="text-base font-bold text-white mt-1">TypeScript • React • Node</div>
-                      <div className="text-[11px] text-blue-400 mt-1 font-semibold">14 Repositories verified</div>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-                      <div className="text-xs text-slate-400">STAR Achievement Alignment</div>
-                      <div className="text-2xl font-black text-white mt-1">92%</div>
-                      <div className="text-[11px] text-sky-400 mt-1 font-semibold">Code matches resume claims</div>
-                    </div>
-                  </div>
-                </div>
+                <GitHubAnalyzer resume={currentResume} />
               </motion.div>
             )}
 
@@ -996,17 +1044,17 @@ export default function App() {
         </main>
 
         {/* Footer */}
-        <footer className="no-print border-t border-teal-100/80 bg-white/80 py-5 text-center text-xs text-slate-500 mt-auto">
+        <footer className="no-print border-t border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 py-5 text-center text-xs text-slate-500 dark:text-slate-400 mt-auto">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-[#007C83]">SkillBridge</span>
+              <span className="font-bold text-blue-600 dark:text-blue-400">SkillBridge</span>
               <span>•</span>
-              <span className="text-slate-600 font-medium">Professional Career Platform & Resume Studio</span>
+              <span className="font-medium">Professional Career Platform & Resume Studio</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1.5 text-slate-600">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#0F766E]" />
-                <span>Deterministic ATS Diagnostics + Calibrated Evaluation Framework</span>
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Weighted Heuristic Compatibility Estimate</span>
               </span>
             </div>
           </div>

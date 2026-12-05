@@ -45,10 +45,18 @@ assert(jdAnalysis.jobMatch.totalKeywordsChecked > 0, 'Custom JD keywords evaluat
 // 5. Action Verb Leadership verification
 assert(sachinAnalysis.metricsSummary.powerVerbsCount > 0, 'Power verbs detected in experience bullets');
 
-// 6. Subscore integrity (Formula must sum to totalAtsScore, capped at 100)
-const { contactScore, sectionScore, metricsScore, verbScore, skillCoverageScore } = sachinAnalysis.subScores;
-const subscoreSum = contactScore.current + sectionScore.current + metricsScore.current + verbScore.current + skillCoverageScore.current;
-assert(sachinAnalysis.atsScore === Math.min(100, subscoreSum), 'ATS score accurately matches sum of transparent subscores');
+// 6. Weighted 6-component ATS formula integrity (0–100 clamped)
+const { structure, keywords, skills, experience, formatting, education } = sachinAnalysis.components;
+const expectedWeighted = Math.max(0, Math.min(100, Math.round(
+  structure.score * 0.20 +
+  keywords.score * 0.30 +
+  skills.score * 0.20 +
+  experience.score * 0.15 +
+  formatting.score * 0.10 +
+  education.score * 0.05
+)));
+assert(sachinAnalysis.atsScore === expectedWeighted, 'ATS score accurately matches 6-component weighted formula');
+assert(emptyAnalysis.atsScore === 0, 'Completely blank/sparse resume scores 0 without fake points');
 
 // 7. Verify Scoring disclaimer is present and truthful
 assert(Boolean(sachinAnalysis.scoringDisclaimer), 'Transparent scoring disclaimer is present');

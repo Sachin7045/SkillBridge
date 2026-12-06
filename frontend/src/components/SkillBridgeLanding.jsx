@@ -21,9 +21,12 @@ import {
   ExternalLink,
   CheckCircle2,
   ChevronRight,
-  LayoutDashboard
+  LayoutDashboard,
+  Palette,
+  Building2,
+  Globe
 } from 'lucide-react';
-import HeroOrbital3D from './landing/HeroOrbital3D';
+import HeroOrbital3D, { LANDING_PALETTES } from './landing/HeroOrbital3D';
 import DashboardPreview from './landing/DashboardPreview';
 import CareerGrowthSection from './landing/CareerGrowthSection';
 
@@ -34,7 +37,7 @@ const FEATURES = [
     desc: 'Analyze your resume and identify strengths, weaknesses, and improvement areas with deterministic section-by-section scoring.',
     icon: FileSearch,
     tag: 'Diagnostic Engine',
-    accent: 'from-[#6C3BFF] to-[#8B5CF6]'
+    accent: 'from-[#6C3BFF] via-[#EC4899] to-[#22D3EE]'
   },
   {
     id: 'ats',
@@ -42,7 +45,7 @@ const FEATURES = [
     desc: 'Evaluate your resume compatibility using a transparent 100-point scoring system built around real hiring rubrics.',
     icon: ShieldCheck,
     tag: 'Transparent Scoring',
-    accent: 'from-[#8B5CF6] to-[#22D3EE]'
+    accent: 'from-[#10B981] via-[#14B8A6] to-[#22D3EE]'
   },
   {
     id: 'visualizer',
@@ -50,7 +53,7 @@ const FEATURES = [
     desc: 'Convert your resume into modern professional visual templates with live editing, keyword highlights, and instant PDF export.',
     icon: LayoutTemplate,
     tag: 'Live Studio',
-    accent: 'from-[#A855F7] to-[#6C3BFF]'
+    accent: 'from-[#F97316] via-[#EC4899] to-[#A855F7]'
   },
   {
     id: 'matcher',
@@ -58,15 +61,15 @@ const FEATURES = [
     desc: 'Compare your resume directly against target job descriptions to extract critical keywords and uncover missing skills.',
     icon: Target,
     tag: 'JD Alignment',
-    accent: 'from-[#6C3BFF] to-[#22D3EE]'
+    accent: 'from-[#3B82F6] via-[#6C3BFF] to-[#22D3EE]'
   },
   {
-    id: 'overview',
-    title: 'Competency Radar Chart',
-    desc: 'Visualize your technical languages, frameworks, databases, cloud, DevOps, and architecture coverage against senior benchmarks.',
-    icon: RadarIcon,
-    tag: 'Skill Mapping',
-    accent: 'from-[#8B5CF6] to-[#A855F7]'
+    id: 'tcs-wipro',
+    title: 'TCS & Wipro Interview Prep',
+    desc: 'Master TCS (NQT/Ninja/Digital/Prime/MR/HR) & Wipro (Elite/Turbo/HR) rounds with OpenAI + 100-language AI feedback.',
+    icon: Building2,
+    tag: 'Placement Bank',
+    accent: 'from-[#F59E0B] via-[#EC4899] to-[#8B5CF6]'
   },
   {
     id: 'roadmap',
@@ -74,7 +77,7 @@ const FEATURES = [
     desc: 'Discover skill gaps and receive personalized, phased career roadmaps and STAR-method accomplishment optimizations.',
     icon: TrendingUp,
     tag: 'Growth Strategy',
-    accent: 'from-[#A855F7] to-[#22D3EE]'
+    accent: 'from-[#A855F7] via-[#22D3EE] to-[#10B981]'
   }
 ];
 
@@ -108,8 +111,10 @@ const HOW_IT_WORKS = [
 /**
  * Lightweight floating purple particle backdrop canvas
  */
-function PurpleParticlesCanvas() {
+function PurpleParticlesCanvas({ palette }) {
   const canvasRef = useRef(null);
+  const palRef = useRef(palette);
+  palRef.current = palette;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -124,16 +129,19 @@ function PurpleParticlesCanvas() {
     resize();
     window.addEventListener('resize', resize);
 
-    const particles = Array.from({ length: 36 }, (_, i) => ({
+    const particles = Array.from({ length: 48 }, (_, i) => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
-      vx: (Math.random() - 0.5) * 0.25,
-      vy: (Math.random() - 0.5) * 0.25 - 0.08,
-      r: Math.random() * 1.8 + 0.8,
-      color: i % 4 === 0 ? 'rgba(34, 211, 238, 0.35)' : 'rgba(168, 85, 247, 0.35)'
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.35 - 0.12,
+      r: Math.random() * 2.1 + 0.9,
+      band: i % 3
     }));
 
     const draw = () => {
+      const pal = palRef.current || LANDING_PALETTES.cosmic;
+      const [r1, g1, b1] = pal.node1;
+      const [r2, g2, b2] = pal.node2;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       for (const p of particles) {
         p.x += p.vx;
@@ -143,7 +151,12 @@ function PurpleParticlesCanvas() {
         if (p.y < 0) p.y = canvas.height;
         if (p.y > canvas.height) p.y = 0;
 
-        ctx.fillStyle = p.color;
+        ctx.fillStyle =
+          p.band === 0
+            ? `rgba(${r1}, ${g1}, ${b1}, 0.42)`
+            : p.band === 1
+              ? `rgba(${r2}, ${g2}, ${b2}, 0.42)`
+              : 'rgba(168, 85, 247, 0.36)';
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
@@ -158,7 +171,7 @@ function PurpleParticlesCanvas() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-0 opacity-75" />;
+  return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-0 opacity-85" />;
 }
 
 /**
@@ -197,11 +210,18 @@ function FeatureTiltCard({ feature, index, onSelect }) {
 
         <div>
           <div className="flex items-center justify-between mb-5">
-            <div
-              className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${feature.accent} p-[1px] shadow-lg shadow-[#6C3BFF]/30 group-hover:scale-105 transition-transform`}
-            >
-              <div className="w-full h-full rounded-[15px] bg-[#0B0718]/80 flex items-center justify-center">
-                <Icon className="w-5 h-5 text-[#EDE9FE] group-hover:text-[#22D3EE] transition-colors" />
+            <div className="relative w-12 h-12 flex items-center justify-center">
+              <motion.div
+                animate={{ rotate: 360 }}
+                transition={{ duration: 9, repeat: Infinity, ease: 'linear' }}
+                className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${feature.accent} opacity-75 group-hover:opacity-100 blur-[1px]`}
+              />
+              <div
+                className={`relative w-12 h-12 rounded-2xl bg-gradient-to-br ${feature.accent} p-[1.5px] shadow-lg shadow-[#6C3BFF]/30 group-hover:scale-105 transition-transform`}
+              >
+                <div className="w-full h-full rounded-[14.5px] bg-[#0B0718]/85 flex items-center justify-center">
+                  <Icon className="w-5 h-5 text-[#EDE9FE] group-hover:text-white group-hover:rotate-12 transition-all" />
+                </div>
               </div>
             </div>
 
@@ -239,6 +259,8 @@ export default function SkillBridgeLanding({
   const [activeStep, setActiveStep] = useState(0);
   const [infoModal, setInfoModal] = useState(null); // 'privacy' | 'resources' | 'about' | null
   const [isScrolled, setIsScrolled] = useState(false);
+  const [paletteId, setPaletteId] = useState('cosmic');
+  const activePalette = LANDING_PALETTES[paletteId] || LANDING_PALETTES.cosmic;
 
   // Track scroll for sticky glassmorphic navbar + active nav highlight
   useEffect(() => {
@@ -316,37 +338,46 @@ export default function SkillBridgeLanding({
       onMouseMove={handleMouseMove}
       className="relative min-h-screen bg-[#0B0718] text-white font-sans overflow-x-hidden selection:bg-[#6C3BFF] selection:text-white"
     >
-      {/* Background Animated Gradient Mesh + Floating Particles */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div
-          className="absolute -top-40 -left-32 w-[540px] h-[540px] rounded-full bg-[#6C3BFF]/20 blur-[140px]"
+      {/* Background Animated Gradient Mesh + Rotating Aurora Discs + Particles */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <motion.div
+          animate={{ rotate: 360, scale: [1, 1.08, 1] }}
+          transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+          className="absolute -top-44 -left-36 w-[580px] h-[580px] rounded-full blur-[140px] opacity-35"
+          style={{ background: `radial-gradient(circle, ${activePalette.primary}, ${activePalette.secondary}44, transparent)` }}
         />
-        <div
-          className="absolute top-1/3 -right-32 w-[480px] h-[480px] rounded-full bg-[#A855F7]/15 blur-[150px]"
+        <motion.div
+          animate={{ rotate: -360, scale: [1.05, 0.95, 1.05] }}
+          transition={{ duration: 32, repeat: Infinity, ease: 'linear' }}
+          className="absolute top-1/4 -right-36 w-[520px] h-[520px] rounded-full blur-[150px] opacity-30"
+          style={{ background: `radial-gradient(circle, ${activePalette.secondary}, ${activePalette.accent}44, transparent)` }}
         />
-        <div
-          className="absolute bottom-0 left-1/3 w-[420px] h-[420px] rounded-full bg-[#22D3EE]/10 blur-[140px]"
+        <motion.div
+          animate={{ x: [-30, 40, -30], y: [0, -30, 0] }}
+          transition={{ duration: 16, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute bottom-0 left-1/3 w-[460px] h-[460px] rounded-full blur-[140px] opacity-25"
+          style={{ background: `radial-gradient(circle, ${activePalette.accent}, ${activePalette.gold}33, transparent)` }}
         />
         {/* Subtle Architectural Grid */}
         <div
           className="absolute inset-0 opacity-[0.04]"
           style={{
             backgroundImage:
-              'linear-gradient(to right, #8B5CF6 1px, transparent 1px), linear-gradient(to bottom, #8B5CF6 1px, transparent 1px)',
+              `linear-gradient(to right, ${activePalette.primary} 1px, transparent 1px), linear-gradient(to bottom, ${activePalette.primary} 1px, transparent 1px)`,
             backgroundSize: '56px 56px'
           }}
         />
       </div>
 
-      {/* Mouse-Following Ambient Purple Glow */}
+      {/* Mouse-Following Ambient Multi-Color Glow */}
       <div
         className="fixed inset-0 pointer-events-none z-0 transition-opacity duration-300 hidden md:block"
         style={{
-          background: `radial-gradient(460px circle at ${mousePos.x}px ${mousePos.y}px, rgba(139, 92, 246, 0.14), transparent 70%)`
+          background: `radial-gradient(480px circle at ${mousePos.x}px ${mousePos.y}px, ${activePalette.secondary}26, transparent 70%)`
         }}
       />
 
-      <PurpleParticlesCanvas />
+      <PurpleParticlesCanvas palette={activePalette} />
 
       {/* ========================================================
           1. STICKY TRANSPARENT GLASSMORPHIC NAVBAR
@@ -530,60 +561,90 @@ export default function SkillBridgeLanding({
             {/* Large Headline */}
             <h1 className="font-syne text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-white leading-[1.08]">
               Build Your Future.{' '}
-              <span className="block mt-1 bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#22D3EE] bg-clip-text text-transparent">
+              <span className={`block mt-1 bg-gradient-to-r ${activePalette.textGradient} bg-clip-text text-transparent`}>
                 Elevate Your Career.
               </span>
             </h1>
 
             {/* Subtitle */}
-            <p className="text-sm sm:text-base lg:text-lg text-[#EDE9FE]/75 leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Your AI-powered career accelerator. Analyze your resume, visualize your skills, optimize your ATS score, and unlock your next opportunity.
+            <p className="text-sm sm:text-base lg:text-lg text-[#EDE9FE]/80 leading-relaxed max-w-xl mx-auto lg:mx-0">
+              Your AI-powered career accelerator. Analyze your resume, visualize your skills, optimize your ATS score, prepare TCS &amp; Wipro rounds in 100+ languages, and unlock your next opportunity.
             </p>
 
             {/* Primary & Secondary CTAs */}
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
-              <button
+              <motion.button
+                whileHover={{ scale: 1.03, y: -2 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={handleAnalyzeClick}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#6C3BFF] via-[#8B5CF6] to-[#A855F7] hover:brightness-110 text-white text-sm font-bold shadow-[0_12px_35px_rgba(108,59,255,0.55)] hover:shadow-[0_16px_45px_rgba(168,85,247,0.7)] hover:-translate-y-0.5 transition-all"
+                className={`w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r ${activePalette.buttonGradient} hover:brightness-110 text-white text-sm font-bold shadow-[0_12px_38px_rgba(139,92,246,0.5)] transition-all`}
               >
                 <FileSearch className="w-4 h-4" />
                 <span>Analyze My Resume</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                whileHover={{ scale: 1.02, y: -2 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={handleExploreClick}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-[#151026]/85 hover:bg-[#1E1638] border border-[#8B5CF6]/45 hover:border-[#22D3EE]/60 text-[#EDE9FE] hover:text-white text-sm font-semibold backdrop-blur-xl transition-all hover:-translate-y-0.5"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-[#151026]/85 hover:bg-[#1E1638] border border-[#8B5CF6]/45 hover:border-[#22D3EE]/70 text-[#EDE9FE] hover:text-white text-sm font-semibold backdrop-blur-xl transition-all"
               >
                 <span>Explore SkillBridge</span>
-              </button>
+              </motion.button>
+            </div>
+
+            {/* Interactive Live Color Aura Selector */}
+            <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#EDE9FE]/70 mr-1">
+                <Palette className="w-3.5 h-3.5" style={{ color: activePalette.accent }} />
+                <span>Scene Aura:</span>
+              </span>
+              {Object.values(LANDING_PALETTES).map((pal) => {
+                const selected = paletteId === pal.id;
+                return (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    onClick={() => setPaletteId(pal.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                      selected
+                        ? 'bg-white/15 border-white/45 text-white shadow-md scale-105'
+                        : 'bg-[#151026]/75 border-white/10 text-[#EDE9FE]/70 hover:text-white hover:border-white/30'
+                    }`}
+                  >
+                    <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-r ${pal.dot}`} />
+                    <span>{pal.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Grounded Engineering Highlights */}
-            <div className="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2.5 text-xs text-[#EDE9FE]/65">
+            <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-xs text-[#EDE9FE]/70">
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#22D3EE]" />
-                PDF & DOCX Memory Parsing
+                <CheckCircle2 className="w-3.5 h-3.5" style={{ color: activePalette.accent }} />
+                PDF &amp; DOCX ATS Scoring
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#A855F7]" />
-                Transparent 100-Pt ATS Rubric
+                <Globe className="w-3.5 h-3.5" style={{ color: activePalette.secondary }} />
+                OpenAI + 100 World Languages
               </span>
               <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#22D3EE]" />
-                Voice-Enabled Mock Interviews
+                <Building2 className="w-3.5 h-3.5" style={{ color: activePalette.gold }} />
+                TCS &amp; Wipro All Rounds
               </span>
             </div>
           </motion.div>
 
           {/* Right 360° 3D Orbital AI Visualization */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.94 }}
+            initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.7, delay: 0.1 }}
             className="lg:col-span-6"
           >
-            <HeroOrbital3D />
+            <HeroOrbital3D palette={activePalette} />
           </motion.div>
         </div>
       </section>

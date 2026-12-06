@@ -730,7 +730,17 @@ export default function App() {
         setActiveTab={(tab) => {
           if (tab === 'history') {
             setIsSamplesOpen(true);
+          } else if (tab === 'tcs-wipro') {
+            setActiveTargetJob({
+              company: 'TCS & Wipro',
+              title: 'TCS Digital / Prime & Wipro Elite / Turbo',
+              isPresetShortcut: true
+            });
+            setActiveTab('interview');
           } else {
+            if (tab === 'interview' && activeTargetJob?.isPresetShortcut) {
+              setActiveTargetJob(null);
+            }
             setActiveTab(tab);
           }
           setIsMobileSidebarOpen(false);
@@ -778,7 +788,23 @@ export default function App() {
           onLogout={handleLogout}
           onOpenAuth={() => setActiveTab('login')}
           onUpdateUserName={handleUpdateUserName}
-          onNavigateTab={(tab) => setActiveTab(tab)}
+          onNavigateTab={(tab) => {
+            if (tab === 'history') {
+              setIsSamplesOpen(true);
+            } else if (tab === 'tcs-wipro') {
+              setActiveTargetJob({
+                company: 'TCS & Wipro',
+                title: 'TCS Digital / Prime & Wipro Elite / Turbo',
+                isPresetShortcut: true
+              });
+              setActiveTab('interview');
+            } else {
+              if (tab === 'interview' && activeTargetJob?.isPresetShortcut) {
+                setActiveTargetJob(null);
+              }
+              setActiveTab(tab);
+            }
+          }}
         />
 
         {/* Content Container */}
@@ -870,7 +896,23 @@ export default function App() {
                   rolesList={rolesList}
                   analysis={analysis}
                   onAnalysisUpdated={setAnalysis}
-                  onNavigateTab={(tab) => setActiveTab(tab)}
+                  onNavigateTab={(tab) => {
+            if (tab === 'history') {
+              setIsSamplesOpen(true);
+            } else if (tab === 'tcs-wipro') {
+              setActiveTargetJob({
+                company: 'TCS & Wipro',
+                title: 'TCS Digital / Prime & Wipro Elite / Turbo',
+                isPresetShortcut: true
+              });
+              setActiveTab('interview');
+            } else {
+              if (tab === 'interview' && activeTargetJob?.isPresetShortcut) {
+                setActiveTargetJob(null);
+              }
+              setActiveTab(tab);
+            }
+          }}
                   onTrackJob={handleTrackJobFromMatcher}
                   trackedJobIds={applications.map(a => `${a.company.toLowerCase()}_${a.title.toLowerCase()}`)}
                 />
@@ -936,7 +978,23 @@ export default function App() {
                 <ResumeVersionComparison
                   currentResume={currentResume}
                   analysis={analysis}
-                  onNavigateTab={(tab) => setActiveTab(tab)}
+                  onNavigateTab={(tab) => {
+            if (tab === 'history') {
+              setIsSamplesOpen(true);
+            } else if (tab === 'tcs-wipro') {
+              setActiveTargetJob({
+                company: 'TCS & Wipro',
+                title: 'TCS Digital / Prime & Wipro Elite / Turbo',
+                isPresetShortcut: true
+              });
+              setActiveTab('interview');
+            } else {
+              if (tab === 'interview' && activeTargetJob?.isPresetShortcut) {
+                setActiveTargetJob(null);
+              }
+              setActiveTab(tab);
+            }
+          }}
                 />
               </motion.div>
             )}
@@ -946,7 +1004,23 @@ export default function App() {
                 <AnalyticsView
                   resume={currentResume}
                   analysis={analysis}
-                  onNavigateTab={(tab) => setActiveTab(tab)}
+                  onNavigateTab={(tab) => {
+            if (tab === 'history') {
+              setIsSamplesOpen(true);
+            } else if (tab === 'tcs-wipro') {
+              setActiveTargetJob({
+                company: 'TCS & Wipro',
+                title: 'TCS Digital / Prime & Wipro Elite / Turbo',
+                isPresetShortcut: true
+              });
+              setActiveTab('interview');
+            } else {
+              if (tab === 'interview' && activeTargetJob?.isPresetShortcut) {
+                setActiveTargetJob(null);
+              }
+              setActiveTab(tab);
+            }
+          }}
                 />
               </motion.div>
             )}
@@ -964,7 +1038,23 @@ export default function App() {
                   onAddApplication={handleAddApplication}
                   onUpdateApplication={handleUpdateApplication}
                   onDeleteApplication={handleDeleteApplication}
-                  onNavigateTab={(tab) => setActiveTab(tab)}
+                  onNavigateTab={(tab) => {
+            if (tab === 'history') {
+              setIsSamplesOpen(true);
+            } else if (tab === 'tcs-wipro') {
+              setActiveTargetJob({
+                company: 'TCS & Wipro',
+                title: 'TCS Digital / Prime & Wipro Elite / Turbo',
+                isPresetShortcut: true
+              });
+              setActiveTab('interview');
+            } else {
+              if (tab === 'interview' && activeTargetJob?.isPresetShortcut) {
+                setActiveTargetJob(null);
+              }
+              setActiveTab(tab);
+            }
+          }}
                   onPrepareInterview={(app) => {
                     setActiveTargetJob(app);
                     setActiveTab('interview');
@@ -1014,7 +1104,7 @@ export default function App() {
               </motion.div>
             )}
 
-            {!currentResume && ['visualizer', 'highlights', 'analyzer', 'matcher', 'interview', 'roadmap', 'compare', 'analytics', 'coverletter'].includes(activeTab) && (
+            {!currentResume && ['visualizer', 'highlights', 'analyzer', 'ats', 'matcher', 'interview', 'roadmap', 'skillgap', 'compare', 'analytics', 'coverletter'].includes(activeTab) && (
               <motion.div key="no-resume" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-panel p-12 text-center rounded-3xl border border-slate-800 space-y-4 my-8">
                 <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 mx-auto">
                   <FileText className="w-6 h-6" />

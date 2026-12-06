@@ -24,6 +24,12 @@ import {
   generateCoverLetter,
   chatCareerAdvisor
 } from './services/aiService.js';
+import {
+  COMPANY_PREP_GUIDES,
+  TCS_INTERVIEW_QUESTIONS,
+  WIPRO_INTERVIEW_QUESTIONS,
+  getCompanyQuestions
+} from './data/companyInterviewBank.js';
 
 dotenv.config();
 
@@ -252,6 +258,26 @@ app.post('/api/interview/generate-questions', async (req, res) => {
     res.json({ success: true, questions });
   } catch (err) {
     res.status(500).json({ error: 'Failed to generate questions', details: err.message });
+  }
+});
+
+// Company-Specific Complete Question Bank (TCS & Wipro All Rounds)
+app.get('/api/interview/company-bank', (req, res) => {
+  try {
+    const { company = 'all', round = 'all' } = req.query || {};
+    const questions = getCompanyQuestions(company, round);
+    res.json({
+      success: true,
+      guides: COMPANY_PREP_GUIDES,
+      questions,
+      counts: {
+        tcs: TCS_INTERVIEW_QUESTIONS.length,
+        wipro: WIPRO_INTERVIEW_QUESTIONS.length,
+        total: TCS_INTERVIEW_QUESTIONS.length + WIPRO_INTERVIEW_QUESTIONS.length
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load company question bank', details: err.message });
   }
 });
 

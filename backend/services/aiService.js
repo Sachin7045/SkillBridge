@@ -1,4 +1,11 @@
 import { ROLE_TAXONOMY, POWER_ACTION_VERBS } from '../data/roleKeywords.js';
+import {
+  TCS_INTERVIEW_QUESTIONS,
+  WIPRO_INTERVIEW_QUESTIONS,
+  ALL_COMPANY_QUESTIONS,
+  COMPANY_PREP_GUIDES,
+  getCompanyQuestions
+} from '../data/companyInterviewBank.js';
 
 /**
  * AI Service for SkillBridge.
@@ -509,6 +516,24 @@ function generateQuestionsLocal(resume, category) {
 
   if (category && category !== 'all') {
     const catLower = category.toLowerCase().trim();
+
+    // Support Company-Specific Complete Question Packs: TCS, Wipro, and Combined
+    if (catLower.includes('tcs') || catLower.includes('wipro')) {
+      const [compPart, roundPart] = catLower.split(':').map(s => (s || '').trim());
+      const targetCompany = (compPart.includes('tcs') && compPart.includes('wipro'))
+        ? 'all'
+        : compPart.includes('tcs')
+          ? 'TCS'
+          : 'Wipro';
+      const targetRound = roundPart || (
+        catLower.includes('hr') ? 'hr' :
+        (catLower.includes('mr') || catLower.includes('managerial') || catLower.includes('scenario')) ? 'mr' :
+        catLower.includes('technical') ? 'technical' :
+        'all'
+      );
+      return getCompanyQuestions(targetCompany, targetRound);
+    }
+
     const filtered = questions.filter(q => {
       const qCat = q.category.toLowerCase();
       const qTopic = q.topic.toLowerCase();
@@ -703,7 +728,15 @@ const TECH_VOCABULARY = new Set([
   // Mobile terms
   'react-native', 'watermelondb', 'turbomodules', 'hermes', 'offline-first', 'flashlist', 'virtualization', 'jsi',
   // Testing & SRE terms
-  'testcontainers', 'pact', 'contract-testing', 'slis', 'slos', 'error-budgets', 'distributed-tracing', 'spans'
+  'testcontainers', 'pact', 'contract-testing', 'slis', 'slos', 'error-budgets', 'distributed-tracing', 'spans',
+  // TCS & Wipro Core CS, Java/C++, DBMS, OS, Networks & HR terms
+  'oops', 'encapsulation', 'abstraction', 'polymorphism', 'inheritance', 'overloading', 'overriding',
+  'jvm', 'jdk', 'jre', 'bytecode', 'immutable', 'stringbuilder', 'stringbuffer', 'finalize',
+  'normalization', '1nf', '2nf', '3nf', 'bcnf', 'truncate', 'having', 'group-by', 'dense_rank', 'subquery',
+  'quicksort', 'mergesort', 'palindrome', 'bfs', 'dfs', 'recursion', 'stack-overflow', 'abstract',
+  'coffman', 'fcfs', 'sjf', 'round-robin', 'paging', 'osi', 'tcp', 'udp', 'ipv4', 'ipv6',
+  'throw', 'throws', 'libuv', 'primary-key', 'unique-key', 'foreign-key', 'stored-procedure',
+  'tcs', 'tata', 'wipro', 'stewardship', 'relocation'
 ]);
 
 // Common casual off-topic words when unaccompanied by tech concepts
@@ -822,8 +855,19 @@ function extractQuestionAnalysis(question, category = '') {
   const qLower = (question || '').toLowerCase();
   const catLower = (category || '').toLowerCase();
 
-  const isBehavioral = catLower.includes('behavioral') || 
-    /situation|conflict|deadline|stakeholder|failure|trade-off|disagree|prioritize|teamwork|unexpected blocker|tell me about/i.test(qLower);
+  // Check if this matches a curated TCS / Wipro bank question first
+  const companyMatch = ALL_COMPANY_QUESTIONS.find(item => {
+    const itemQ = item.question.toLowerCase();
+    return qLower === itemQ || qLower.includes(itemQ.slice(0, 48)) || itemQ.includes(qLower.slice(0, 48));
+  });
+
+  const isBehavioral = catLower.includes('behavioral') ||
+    catLower.includes('hr') ||
+    catLower.includes('managerial') ||
+    catLower.includes('mr') ||
+    companyMatch?.round === 'HR' ||
+    companyMatch?.round === 'Managerial (MR)' ||
+    /situation|conflict|deadline|stakeholder|failure|trade-off|disagree|prioritize|teamwork|unexpected blocker|tell me about|why tcs|why wipro|strengths|weakness|relocation/i.test(qLower);
 
   const structureType = isBehavioral ? 'STAR Structure' : 'Technical Structure';
 
@@ -831,9 +875,23 @@ function extractQuestionAnalysis(question, category = '') {
   const words = qLower.split(/[\s,.;:!?()\[\]{}'"]+/).filter(w => w.length > 2);
   const matchedTech = words.filter(w => TECH_VOCABULARY.has(w));
 
-  // Determine dynamic missing concepts for standard topics
+  // Determine dynamic missing concepts for standard & company-specific topics
   let coreConcepts = [];
   let topicSummary = 'Technical Discussion';
+
+  if (companyMatch) {
+    topicSummary = `${companyMatch.company} (${companyMatch.round}): ${companyMatch.topic}`;
+    coreConcepts = companyMatch.tips.slice(0, 3);
+    const enrichedMatched = Array.from(new Set([...matchedTech, ...(companyMatch.keywords || [])]));
+    return {
+      isBehavioral,
+      structureType,
+      topicSummary,
+      coreConcepts,
+      matchedTech: enrichedMatched,
+      companyMatch
+    };
+  }
 
   if (qLower.includes('virtual dom') || qLower.includes('react') || qLower.includes('reconciliation') || qLower.includes('fiber')) {
     topicSummary = 'React Virtual DOM & Reconciliation';
@@ -881,6 +939,10 @@ function extractQuestionAnalysis(question, category = '') {
  * Synthesizes an ideal, staff-level sample answer tailored to the specific question.
  */
 function getIdealSampleAnswer(question, analysis) {
+  if (analysis?.companyMatch?.idealAnswer) {
+    return analysis.companyMatch.idealAnswer;
+  }
+
   const qLower = (question || '').toLowerCase();
 
   if (qLower.includes('virtual dom') || qLower.includes('react') || qLower.includes('reconciliation') || qLower.includes('fiber')) {
@@ -1129,6 +1191,12 @@ function evaluateAnswerLocal(question, answer, resumeContext = {}) {
       text.toLowerCase().includes('opentelemetry') || text.toLowerCase().includes('pyramid') || text.toLowerCase().includes('pact')
     )) {
       topicDirectlyAddressed = true;
+    } else if (analysis.companyMatch?.keywords?.length) {
+      const answerLower = text.toLowerCase();
+      const matchedCompanyKeywords = analysis.companyMatch.keywords.filter(kw => answerLower.includes(kw.toLowerCase()));
+      if (matchedCompanyKeywords.length >= 2) {
+        topicDirectlyAddressed = true;
+      }
     } else if (analysis.isBehavioral && (/situation|task|action|result|when|project|team|stakeholder|release|परिणाम|निर्णय|प्रोजेक्ट|टीम/i.test(text))) {
       topicDirectlyAddressed = true;
     }
@@ -1170,6 +1238,11 @@ function evaluateAnswerLocal(question, answer, resumeContext = {}) {
     if (/spark|lakehouse|medallion|watermark|iceberg|flink/i.test(text)) accuracyBase += 1.0;
     if (/offline-first|watermelondb|sqlite|turbomodules|jsi|flashlist/i.test(text)) accuracyBase += 1.0;
     if (/opentelemetry|slo|sli|error budget|testcontainers|pact/i.test(text)) accuracyBase += 1.0;
+    if (analysis.companyMatch?.keywords?.length) {
+      const answerLower = text.toLowerCase();
+      const hitCount = analysis.companyMatch.keywords.filter(kw => answerLower.includes(kw.toLowerCase())).length;
+      if (hitCount >= 3) accuracyBase += 1.0;
+    }
 
     technicalAccuracyScore = Math.min(10, accuracyBase);
   }
@@ -1652,22 +1725,30 @@ async function callGemini(prompt, apiKey, language = null) {
 }
 
 async function generateQuestionsWithGemini(resume, category, apiKey, language = null) {
+  const catLower = String(category || '').toLowerCase();
+  const companyDirective = catLower.includes('tcs')
+    ? `IMPORTANT COMPANY FOCUS: Generate authentic Tata Consultancy Services (TCS NQT / Ninja / Digital / Prime) interview questions covering Technical (OOPs, Java/C++, DBMS/SQL, DSA, OS/Networks), Managerial Round (MR), and HR Round tailored to the candidate resume.`
+    : catLower.includes('wipro')
+      ? `IMPORTANT COMPANY FOCUS: Generate authentic Wipro (Elite NLTH / Turbo / Wipro Digital) interview questions covering Technical (Java/OOPs, Core Coding, SQL HAVING/Keys, DSA, OS/Networks, Cloud/Web), Business/Project Scenario Round, and Spirit of Wipro HR Round tailored to the candidate resume.`
+      : '';
+
   const prompt = `
 You are an expert technical hiring manager at a top-tier tech firm.
-Generate 5 tailored interview questions based strictly on the candidate's resume below and chosen software engineering discipline.
+Generate 6 tailored interview questions based strictly on the candidate's resume below and chosen discipline/company focus.
+${companyDirective}
 Resume Data:
 ${JSON.stringify(resume, null, 2)}
 Selected Software Field / Category: ${category}
 
-Supported fields include: Frontend Engineering, Backend & APIs, Database Engineering, System Design, DevOps & Cloud, Data Engineering, AI & Machine Learning, Cybersecurity & AppSec, Mobile App Engineering, Testing/QA & SRE, Behavioral Leadership (STAR Method), and Resume Deep-Dive.
+Supported fields include: Frontend Engineering, Backend & APIs, Database Engineering, System Design, DevOps & Cloud, Data Engineering, AI & Machine Learning, Cybersecurity & AppSec, Mobile App Engineering, Testing/QA & SRE, Behavioral Leadership (STAR Method), Resume Deep-Dive, TCS (All Rounds), and Wipro (All Rounds).
 
 Return a JSON object { "questions": [...] } where each item has keys:
 - id (string, e.g. "q1")
-- category (string, e.g. "Frontend Engineering", "System Design", "AI & Machine Learning")
+- category (string, e.g. "Frontend Engineering", "TCS Technical (DBMS & SQL)", "Wipro HR Round")
 - difficulty (string: "Medium" or "Hard")
 - topic (string)
-- question (string: deeply tailored technical interview question referencing their tools, projects, or architectural choices)
-- contextAnchor (string: what part of their background or domain inspired this)
+- question (string: deeply tailored technical/company interview question referencing their tools, projects, or architectural choices)
+- contextAnchor (string: what part of their background or company round inspired this)
 - tips (array of 3 strings)
 `;
   const parsed = await callGemini(prompt, apiKey, language);

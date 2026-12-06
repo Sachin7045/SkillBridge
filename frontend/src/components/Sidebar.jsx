@@ -21,7 +21,10 @@ import {
   MessageSquare,
   History,
   FileCheck,
-  Home
+  Home,
+  Building2,
+  GitCompareArrows,
+  Highlighter
 } from 'lucide-react';
 import { formatUserDisplayName } from '../utils/userDisplay';
 import { getThemeById } from '../utils/themes';
@@ -49,10 +52,13 @@ export default function Sidebar({
     { id: 'analyzer', label: 'Resume Analyzer', icon: ShieldCheck },
     { id: 'ats', label: 'ATS Checker', icon: FileCheck, badge: `${atsScore}%` },
     { id: 'visualizer', label: 'Resume Visualizer', icon: FileText },
+    { id: 'highlights', label: 'Resume Highlights', icon: Highlighter },
+    { id: 'compare', label: 'Version Comparison', icon: GitCompareArrows },
     { id: 'matcher', label: 'Job Matcher', icon: Search },
     { id: 'applications', label: 'Applications Tracker', icon: Briefcase },
     { id: 'coverletter', label: 'Cover Letter', icon: Sparkles },
     { id: 'interview', label: 'AI Mock Interview', icon: Mic },
+    { id: 'tcs-wipro', label: 'TCS & Wipro Prep', icon: Building2, badge: 'ALL' },
     { id: 'bullet', label: 'STAR Bullet Optimizer', icon: Wand2 },
     { id: 'skillgap', label: 'Skill Gap Analyzer', icon: GitBranch },
     { id: 'roadmap', label: 'Career Roadmap', icon: GitFork },

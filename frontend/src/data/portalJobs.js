@@ -328,6 +328,52 @@ Skills:
 - Strong Python and SQL competencies.
 - Statistical modeling, regression, classification, and clustering.
 - Data visualization and model operationalization.`
+  },
+  {
+    id: 'tcs-prime-1',
+    portal: 'Naukri',
+    portalBadge: 'TCS Careers',
+    portalColor: '#0078DB',
+    title: 'Software Engineer (TCS Prime / Ninja / NQT)',
+    company: 'Tata Consultancy Services (TCS)',
+    companyLogo: '🏢',
+    location: 'Mumbai / Pune / Bengaluru / Hyderabad',
+    city: 'Pune',
+    targetRole: 'TCS Digital / Prime Engineer',
+    experience: '0-3 Yrs',
+    salary: '₹3.6 - ₹11.5 LPA',
+    posted: 'Just now',
+    applicants: '110 applicants',
+    requiredSkills: ['Java', 'Python', 'SQL', 'OOPs', 'DBMS', 'Data Structures', 'React', 'Node.js', 'Git'],
+    applyUrl: 'https://www.tcs.com/careers',
+    description: `TCS is hiring across Ninja, Digital, and Prime tracks for enterprise software development.
+Key Skills:
+- Strong foundations in OOPs, Data Structures, DBMS/SQL (Normalization, Joins, ACID), Operating Systems, and Computer Networks.
+- Coding proficiency in Java, Python, or C++ along with React/Node.js or Spring Boot for Digital/Prime roles.
+- Strong communication and readiness for agile teamwork.`
+  },
+  {
+    id: 'wipro-turbo-1',
+    portal: 'Naukri',
+    portalBadge: 'Wipro Careers',
+    portalColor: '#0A66C2',
+    title: 'Project Engineer (Wipro Elite / Turbo)',
+    company: 'Wipro Limited',
+    companyLogo: '🔷',
+    location: 'Bengaluru / Chennai / Noida / Pune',
+    city: 'Bengaluru',
+    targetRole: 'Wipro Elite / Turbo Engineer',
+    experience: '0-3 Yrs',
+    salary: '₹3.5 - ₹6.5 LPA',
+    posted: 'Today',
+    applicants: '92 applicants',
+    requiredSkills: ['Java', 'Python', 'SQL', 'OOPs', 'DBMS', 'REST APIs', 'JavaScript', 'Docker', 'Git'],
+    applyUrl: 'https://careers.wipro.com',
+    description: `Wipro is hiring Project Engineers under Wipro Elite (NLTH) and Wipro Turbo programs.
+Key Requirements:
+- Solid grasp of OOPs (Abstract Class vs Interface), Exception Handling, SQL (WHERE vs HAVING, Keys), OS Deadlocks, and Networking.
+- Experience building full-stack projects with React, Node.js, or Java Spring Boot.
+- Alignment with Spirit of Wipro values and readiness to upskill across cloud/modern tech.`
   }
 ];
 

@@ -38,6 +38,22 @@ export const ROLE_TAXONOMY = {
     softSkills: ["Hypothesis Testing", "Business Acumen", "Data Storytelling", "Communication", "Research"],
     typicalExperienceYears: 3,
     description: "Develops predictive models, applies deep learning / generative AI, and derives actionable business insights from big data."
+  },
+  "TCS Digital / Prime Engineer": {
+    category: "Enterprise Campus & Digital",
+    coreSkills: ["Java", "Python", "C++", "SQL", "OOPs", "DBMS", "Data Structures", "Algorithms", "Git", "REST APIs", "JavaScript", "HTML5"],
+    advancedSkills: ["React", "Node.js", "Spring Boot", "Microservices", "Docker", "AWS", "Cloud Computing", "CI/CD", "Agile"],
+    softSkills: ["Communication", "Problem Solving", "Teamwork", "Adaptability", "Analytical Thinking"],
+    typicalExperienceYears: 1,
+    description: "Builds enterprise full-stack, cloud modernization, and digital platform solutions for Tata Consultancy Services (TCS Ninja/Digital/Prime)."
+  },
+  "Wipro Elite / Turbo Engineer": {
+    category: "Enterprise Campus & Digital",
+    coreSkills: ["Java", "Python", "SQL", "OOPs", "DBMS", "Operating Systems", "Computer Networks", "JavaScript", "Git", "REST APIs"],
+    advancedSkills: ["React", "Node.js", "Spring Boot", "Docker", "AWS", "Azure", "Microservices", "Unit Testing", "Agile"],
+    softSkills: ["Stewardship", "Client Communication", "Adaptability", "Continuous Learning", "Collaboration"],
+    typicalExperienceYears: 1,
+    description: "Develops reliable enterprise web, API, and cloud engineering solutions for Wipro (Elite NLTH / Turbo / Wipro Digital)."
   }
 };
 

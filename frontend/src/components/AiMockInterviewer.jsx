@@ -34,7 +34,7 @@ import {
   X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { generateQuestionsApi, evaluateAnswerApi } from '../api';
+import { generateQuestionsApi, evaluateAnswerApi, fetchCompanyInterviewBankApi } from '../api';
 import { 
   SUPPORTED_INTERVIEW_LANGUAGES,
   LANGUAGE_REGIONS,
@@ -46,6 +46,9 @@ import {
 
 export const SOFTWARE_FIELDS = [
   { id: 'all', label: 'All Software Fields (Comprehensive)', icon: '🌐', short: 'All Fields' },
+  { id: 'TCS', label: 'TCS All Rounds (NQT, Ninja, Digital, Prime, MR & HR)', icon: '🏢', short: 'TCS All Rounds' },
+  { id: 'Wipro', label: 'Wipro All Rounds (Elite NLTH, Turbo, Digital & HR)', icon: '🔷', short: 'Wipro All Rounds' },
+  { id: 'TCS & Wipro', label: 'TCS & Wipro Complete Bank (Technical + MR + HR)', icon: '🎯', short: 'TCS & Wipro' },
   { id: 'Frontend', label: 'Frontend Engineering (React, Fiber, Web Vitals, SSR)', icon: '💻', short: 'Frontend' },
   { id: 'Backend', label: 'Backend & APIs (Microservices, Saga, Rate Limiting)', icon: '⚙️', short: 'Backend & APIs' },
   { id: 'Database', label: 'Database Engineering (B-Trees, EXPLAIN, Locking)', icon: '🗄️', short: 'Database' },
@@ -62,6 +65,8 @@ export const SOFTWARE_FIELDS = [
 
 export function getCategoryBadge(category) {
   const c = String(category || '').toLowerCase();
+  if (c.includes('tcs')) return { label: category, color: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40', icon: '🏢' };
+  if (c.includes('wipro')) return { label: category, color: 'bg-sky-500/15 text-sky-300 border-sky-500/40', icon: '🔷' };
   if (c.includes('frontend')) return { label: 'Frontend', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30', icon: '💻' };
   if (c.includes('backend') || c.includes('api')) return { label: 'Backend & APIs', color: 'bg-blue-500/10 text-blue-400 border-blue-500/30', icon: '⚙️' };
   if (c.includes('database')) return { label: 'Database', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30', icon: '🗄️' };
@@ -126,8 +131,35 @@ export default function AiMockInterviewer({
   const [isLangPickerOpen, setIsLangPickerOpen] = useState(false);
   const [langSearch, setLangSearch] = useState('');
   const [langRegion, setLangRegion] = useState('All');
+  const [companyRoundFilter, setCompanyRoundFilter] = useState('all');
+  const [companyGuides, setCompanyGuides] = useState(null);
+  const [showStudyModelAnswer, setShowStudyModelAnswer] = useState(false);
   const recognitionRef = React.useRef(null);
   const langPickerRef = React.useRef(null);
+
+  const isCompanyPack = /tcs|wipro/i.test(category);
+
+  // Sync company pack automatically when launched from a TCS or Wipro application
+  useEffect(() => {
+    const comp = String(targetJob?.company || '').toLowerCase();
+    if (comp.includes('tcs') && comp.includes('wipro')) {
+      setCategory('TCS & Wipro');
+    } else if (comp.includes('tcs')) {
+      setCategory('TCS');
+    } else if (comp.includes('wipro')) {
+      setCategory('Wipro');
+    }
+  }, [targetJob]);
+
+  // Fetch company prep blueprint guides for TCS & Wipro
+  useEffect(() => {
+    if (!isCompanyPack || companyGuides) return;
+    fetchCompanyInterviewBankApi('all', 'all')
+      .then((res) => {
+        if (res?.guides) setCompanyGuides(res.guides);
+      })
+      .catch(() => {});
+  }, [isCompanyPack, companyGuides]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -174,12 +206,13 @@ export default function AiMockInterviewer({
       setIsListeningMic(false);
     }
     setEvalError(null);
+    setShowStudyModelAnswer(false);
   }, [selectedQuestionIndex, selectedLang]);
 
-  // Load questions when resume or target job changes
+  // Load questions when resume, category, round filter, or target job changes
   useEffect(() => {
     loadQuestions();
-  }, [resume, category, targetJob]);
+  }, [resume, category, companyRoundFilter, targetJob]);
 
   const loadQuestions = async () => {
     setIsLoadingQuestions(true);
@@ -191,10 +224,14 @@ export default function AiMockInterviewer({
         targetCompany: targetJob.company
       } : resume;
       const langObj = SUPPORTED_INTERVIEW_LANGUAGES.find(l => l.id === selectedLang) || SUPPORTED_INTERVIEW_LANGUAGES[0];
-      const res = await generateQuestionsApi(effectiveResume, category, apiKey, langObj);
+      const effectiveCategory = (/tcs|wipro/i.test(category) && companyRoundFilter !== 'all')
+        ? `${category}:${companyRoundFilter}`
+        : category;
+      const res = await generateQuestionsApi(effectiveResume, effectiveCategory, apiKey, langObj);
       setQuestions(res.questions || []);
       setSelectedQuestionIndex(0);
       setCandidateAnswer('');
+      setShowStudyModelAnswer(false);
     } catch (err) {
       console.error(err);
       setEvalError('Failed to generate interview questions. Please try again.');
@@ -699,12 +736,13 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
       {/* Quick Software Field Selector Pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 scrollbar-none">
         {SOFTWARE_FIELDS.map((field) => {
-          const isActive = category === field.id || (field.id !== 'all' && category.toLowerCase().includes(field.id.toLowerCase()));
+          const isActive = category === field.id;
           return (
             <button
               key={field.id}
               onClick={() => {
                 setCategory(field.id);
+                setCompanyRoundFilter('all');
                 setSelectedQuestionIndex(0);
                 setCandidateAnswer('');
               }}
@@ -721,6 +759,89 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
           );
         })}
       </div>
+
+      {/* TCS & Wipro Hiring Blueprint & Round Filter Panel */}
+      {isCompanyPack && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-950/60 via-slate-900 to-sky-950/40 border border-indigo-500/30 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                  Complete Placement Prep Bank
+                </span>
+                <span className="text-[11px] text-cyan-300 font-semibold">
+                  {questions.length} Curated Questions Loaded
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-bold text-white mt-1.5">
+                {category === 'TCS'
+                  ? 'TCS All Rounds: NQT, Ninja, Digital, Prime, Managerial (MR) & HR'
+                  : category === 'Wipro'
+                    ? 'Wipro All Rounds: Elite NLTH, Turbo, Digital, Project & HR'
+                    : 'TCS & Wipro Combined Placement Interview Bank (All Rounds)'}
+              </h3>
+            </div>
+
+            {/* Sub-round Filter Pills */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'all', label: 'All Rounds' },
+                { id: 'technical', label: 'Technical (TR)' },
+                { id: 'mr', label: 'MR / Scenario' },
+                { id: 'hr', label: 'HR Round' }
+              ].map((rnd) => (
+                <button
+                  key={rnd.id}
+                  type="button"
+                  onClick={() => {
+                    setCompanyRoundFilter(rnd.id);
+                    setSelectedQuestionIndex(0);
+                    setCandidateAnswer('');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                    companyRoundFilter === rnd.id
+                      ? 'bg-indigo-600 text-white border-indigo-400 shadow-sm'
+                      : 'bg-slate-950/70 text-slate-300 border-slate-700 hover:border-indigo-400/50'
+                  }`}
+                >
+                  {rnd.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {companyGuides && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              {['TCS', 'Wipro']
+                .filter((key) => category === 'TCS & Wipro' || category === key)
+                .map((key) => {
+                  const guide = companyGuides[key];
+                  if (!guide) return null;
+                  return (
+                    <div key={key} className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-white">{guide.name}</span>
+                        <span className="text-[10px] text-emerald-400 font-semibold">
+                          {guide.tracks?.length || 3} Hiring Tracks
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(guide.tracks || []).map((t) => (
+                          <span key={t.name} className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-200">
+                            <strong className="text-cyan-300">{t.name}</strong> ({t.package})
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-slate-400 leading-relaxed">
+                        <strong className="text-slate-200">Panel Tip:</strong> {guide.proTips?.[0]}
+                      </p>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
+      )}
 
       {isLoadingQuestions ? (
         <div className="p-16 text-center space-y-3">
@@ -993,6 +1114,30 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
                           {tip}
                         </span>
                       ))}
+                    </div>
+                  )}
+
+                  {currentQuestion.idealAnswer && (
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowStudyModelAnswer(prev => !prev)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-semibold text-emerald-300 transition"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>{showStudyModelAnswer ? 'Hide Verified Model Answer' : 'View Verified Model Answer (Study Mode)'}</span>
+                      </button>
+
+                      {showStudyModelAnswer && (
+                        <div className="mt-3 p-4 rounded-2xl bg-slate-950/90 border border-emerald-500/30 text-xs text-slate-200 whitespace-pre-line leading-relaxed">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="font-bold text-emerald-400 uppercase tracking-wider text-[10px]">
+                              {currentQuestion.company || 'Company'} Verified Answer · {currentQuestion.track || currentQuestion.round}
+                            </span>
+                          </div>
+                          {currentQuestion.idealAnswer}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

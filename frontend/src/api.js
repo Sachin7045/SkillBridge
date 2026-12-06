@@ -293,3 +293,11 @@ export async function fetchGitHubProfileApi(username) {
   return data;
 }
 
+export async function fetchCompanyInterviewBankApi(company = 'all', round = 'all') {
+  const params = new URLSearchParams({ company, round });
+  const res = await fetch(`${API_BASE}/interview/company-bank?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to fetch company interview bank');
+  return data;
+}
+

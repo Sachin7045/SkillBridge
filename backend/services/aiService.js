@@ -2,78 +2,119 @@ import { ROLE_TAXONOMY, POWER_ACTION_VERBS } from '../data/roleKeywords.js';
 
 /**
  * AI Service for SkillBridge.
- * Supports both live Gemini API (if apiKey provided) and an advanced contextual local AI engine.
+ * Supports OpenAI API (sk-...), Google Gemini API (AIza...), and contextual local AI engine.
+ * Supports all world countries & languages for multilingual prompting & evaluation.
  */
-export async function generateQuestions(resume, category = "all", apiKey = null) {
-  if (apiKey || process.env.GEMINI_API_KEY) {
+
+export function resolveAiProvider(userKey = null) {
+  const cleanUser = typeof userKey === 'string' ? userKey.trim() : '';
+  if (cleanUser) {
+    return {
+      provider: cleanUser.startsWith('sk-') ? 'openai' : 'gemini',
+      key: cleanUser,
+      isUserProvided: true
+    };
+  }
+  if (process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim()) {
+    return { provider: 'openai', key: process.env.OPENAI_API_KEY.trim(), isUserProvided: false };
+  }
+  if (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()) {
+    return { provider: 'gemini', key: process.env.GEMINI_API_KEY.trim(), isUserProvided: false };
+  }
+  return { provider: 'local', key: null, isUserProvided: false };
+}
+
+export function buildLanguageInstruction(language = null) {
+  if (!language) return '';
+  if (typeof language === 'string') {
+    const clean = language.trim();
+    if (!clean || /^en(-us)?$/i.test(clean) || /^english$/i.test(clean)) return '';
+    return `\nGLOBAL LANGUAGE DIRECTIVE: You MUST write all natural-language text (questions, feedback, summaries, tips, and replies) in ${clean}. Keep technical software engineering terms accurate.\n`;
+  }
+  const id = String(language.id || '').trim();
+  const name = String(language.name || language.shortName || '').trim();
+  const nativeName = String(language.nativeName || '').trim();
+  const country = String(language.country || '').trim();
+  if (!name || id === 'en-US') return '';
+  return `\nGLOBAL LANGUAGE DIRECTIVE: You MUST communicate in ${name}${nativeName ? ` (${nativeName})` : ''}${country ? ` for ${country}` : ''} [Locale: ${id}]. Keep JSON keys strictly in English, and write all natural-language values in ${name}.\n`;
+}
+
+export async function generateQuestions(resume, category = "all", apiKey = null, language = null) {
+  const creds = resolveAiProvider(apiKey);
+  if (creds.key) {
     try {
-      return await generateQuestionsWithGemini(resume, category, apiKey || process.env.GEMINI_API_KEY);
+      return await generateQuestionsWithGemini(resume, category, creds.key, language);
     } catch (err) {
-      console.warn("Gemini API call failed, falling back to smart local AI engine:", err.message);
+      console.warn(`${creds.provider.toUpperCase()} API call failed, falling back to smart local AI engine:`, err.message);
     }
   }
   return generateQuestionsLocal(resume, category);
 }
 
-export async function evaluateAnswer(question, answer, resumeContext = {}, apiKey = null) {
-  const effectiveKey = apiKey || process.env.GEMINI_API_KEY;
-  if (apiKey) {
-    // If the user explicitly provided an API key, call Gemini and do not silently fall back to fake scores
+export async function evaluateAnswer(question, answer, resumeContext = {}, apiKey = null, language = null) {
+  const creds = resolveAiProvider(apiKey);
+  const effectiveLang = language || resumeContext?.language || null;
+  if (creds.isUserProvided && creds.key) {
     try {
-      return await evaluateAnswerWithGemini(question, answer, resumeContext, effectiveKey);
+      return await evaluateAnswerWithGemini(question, answer, resumeContext, creds.key, effectiveLang);
     } catch (err) {
-      console.error("Gemini evaluation error with user-provided API key:", err.message);
+      console.error(`${creds.provider.toUpperCase()} evaluation error with user-provided API key:`, err.message);
       throw new Error(`AI Evaluation Error: ${err.message}`);
     }
-  } else if (process.env.GEMINI_API_KEY) {
+  } else if (creds.key) {
     try {
-      return await evaluateAnswerWithGemini(question, answer, resumeContext, process.env.GEMINI_API_KEY);
+      return await evaluateAnswerWithGemini(question, answer, resumeContext, creds.key, effectiveLang);
     } catch (err) {
-      console.warn("Server Gemini evaluation failed, falling back to smart local evaluation engine:", err.message);
+      console.warn(`Server ${creds.provider.toUpperCase()} evaluation failed, falling back to smart local evaluation engine:`, err.message);
     }
   }
   return evaluateAnswerLocal(question, answer, resumeContext);
 }
 
-export async function generateRoadmap(resume, targetRole, apiKey = null) {
-  if (apiKey || process.env.GEMINI_API_KEY) {
+export async function generateRoadmap(resume, targetRole, apiKey = null, language = null) {
+  const creds = resolveAiProvider(apiKey);
+  if (creds.key) {
     try {
-      return await generateRoadmapWithGemini(resume, targetRole, apiKey || process.env.GEMINI_API_KEY);
+      return await generateRoadmapWithGemini(resume, targetRole, creds.key, language);
     } catch (err) {
-      console.warn("Gemini roadmap failed, falling back to smart local AI engine:", err.message);
+      console.warn(`${creds.provider.toUpperCase()} roadmap failed, falling back to smart local AI engine:`, err.message);
     }
   }
   return generateRoadmapLocal(resume, targetRole);
 }
 
-export async function optimizeBullet(rawBullet, contextTech = "", apiKey = null) {
-  if (apiKey || process.env.GEMINI_API_KEY) {
+export async function optimizeBullet(rawBullet, contextTech = "", apiKey = null, language = null) {
+  const creds = resolveAiProvider(apiKey);
+  if (creds.key) {
     try {
-      return await optimizeBulletWithGemini(rawBullet, contextTech, apiKey || process.env.GEMINI_API_KEY);
+      return await optimizeBulletWithGemini(rawBullet, contextTech, creds.key, language);
     } catch (err) {
-      console.warn("Gemini bullet optimization failed, falling back to smart local AI engine:", err.message);
+      console.warn(`${creds.provider.toUpperCase()} bullet optimization failed, falling back to smart local AI engine:`, err.message);
     }
   }
   return optimizeBulletLocal(rawBullet, contextTech);
 }
 
-export async function generateCoverLetter(resume, companyName, targetRole, jobDescription, apiKey = null) {
-  if (apiKey || process.env.GEMINI_API_KEY) {
+export async function generateCoverLetter(resume, companyName, targetRole, jobDescription, apiKey = null, language = null) {
+  const creds = resolveAiProvider(apiKey);
+  if (creds.key) {
     try {
-      return await generateCoverLetterWithGemini(resume, companyName, targetRole, jobDescription, apiKey || process.env.GEMINI_API_KEY);
+      return await generateCoverLetterWithGemini(resume, companyName, targetRole, jobDescription, creds.key, language);
     } catch (err) {
-      console.warn("Gemini cover letter generation failed, falling back to smart local AI engine:", err.message);
+      console.warn(`${creds.provider.toUpperCase()} cover letter failed, falling back to smart local AI engine:`, err.message);
     }
   }
   return generateCoverLetterLocal(resume, companyName, targetRole, jobDescription);
 }
 
-export async function chatCareerAdvisor(messages, resumeContext = {}, apiKey = null) {
-  if (apiKey || process.env.GEMINI_API_KEY) {
+export async function chatCareerAdvisor(messages, resumeContext = {}, apiKey = null, language = null) {
+  const creds = resolveAiProvider(apiKey);
+  const effectiveLang = language || resumeContext?.language || null;
+  if (creds.key) {
     try {
-      return await chatCareerAdvisorWithGemini(messages, resumeContext, apiKey || process.env.GEMINI_API_KEY);
+      return await chatCareerAdvisorWithGemini(messages, resumeContext, creds.key, effectiveLang);
     } catch (err) {
-      console.warn("Gemini career chat failed, falling back to smart local career AI engine:", err.message);
+      console.warn(`${creds.provider.toUpperCase()} career chat failed, falling back to smart local career AI engine:`, err.message);
     }
   }
   return chatCareerAdvisorLocal(messages, resumeContext);
@@ -1530,16 +1571,65 @@ function optimizeBulletLocal(rawBullet, contextTech) {
 }
 
 // ==========================================
-// GEMINI LIVE API INTEGRATION
+// DUAL LLM ADAPTER: OPENAI & GOOGLE GEMINI
 // ==========================================
 
-async function callGemini(prompt, apiKey) {
+function parseSafeJson(rawText) {
+  let cleaned = String(rawText || '').trim();
+  if (cleaned.startsWith('```json')) cleaned = cleaned.slice(7);
+  else if (cleaned.startsWith('```')) cleaned = cleaned.slice(3);
+  if (cleaned.endsWith('```')) cleaned = cleaned.slice(0, -3);
+  return JSON.parse(cleaned.trim());
+}
+
+async function callOpenAI(prompt, apiKey) {
+  const endpoint = 'https://api.openai.com/v1/chat/completions';
+  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.3,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'system',
+          content: 'You are SkillBridge Global Career AI supporting every language and country worldwide. Always reply with strictly valid JSON matching the user schema.'
+        },
+        { role: 'user', content: prompt }
+      ]
+    })
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new Error(`OpenAI API Error ${response.status}: ${errorBody}`);
+  }
+
+  const result = await response.json();
+  const rawText = result.choices?.[0]?.message?.content;
+  if (!rawText) {
+    throw new Error('OpenAI API returned an empty response.');
+  }
+  return parseSafeJson(rawText);
+}
+
+async function callGemini(prompt, apiKey, language = null) {
+  const fullPrompt = `${prompt}${buildLanguageInstruction(language)}`;
+  if (typeof apiKey === 'string' && apiKey.trim().startsWith('sk-')) {
+    return await callOpenAI(fullPrompt, apiKey.trim());
+  }
+
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
+      contents: [{ parts: [{ text: fullPrompt }] }],
       generationConfig: {
         temperature: 0.3,
         responseMimeType: "application/json"
@@ -1558,17 +1648,10 @@ async function callGemini(prompt, apiKey) {
     throw new Error('Gemini API returned empty candidate response.');
   }
 
-  // Sanitize potential markdown code block wrappers
-  let cleaned = rawText.trim();
-  if (cleaned.startsWith('```json')) cleaned = cleaned.slice(7);
-  else if (cleaned.startsWith('```')) cleaned = cleaned.slice(3);
-  if (cleaned.endsWith('```')) cleaned = cleaned.slice(0, -3);
-  cleaned = cleaned.trim();
-
-  return JSON.parse(cleaned);
+  return parseSafeJson(rawText);
 }
 
-async function generateQuestionsWithGemini(resume, category, apiKey) {
+async function generateQuestionsWithGemini(resume, category, apiKey, language = null) {
   const prompt = `
 You are an expert technical hiring manager at a top-tier tech firm.
 Generate 5 tailored interview questions based strictly on the candidate's resume below and chosen software engineering discipline.
@@ -1578,7 +1661,7 @@ Selected Software Field / Category: ${category}
 
 Supported fields include: Frontend Engineering, Backend & APIs, Database Engineering, System Design, DevOps & Cloud, Data Engineering, AI & Machine Learning, Cybersecurity & AppSec, Mobile App Engineering, Testing/QA & SRE, Behavioral Leadership (STAR Method), and Resume Deep-Dive.
 
-Return a JSON array of objects with keys:
+Return a JSON object { "questions": [...] } where each item has keys:
 - id (string, e.g. "q1")
 - category (string, e.g. "Frontend Engineering", "System Design", "AI & Machine Learning")
 - difficulty (string: "Medium" or "Hard")
@@ -1587,10 +1670,11 @@ Return a JSON array of objects with keys:
 - contextAnchor (string: what part of their background or domain inspired this)
 - tips (array of 3 strings)
 `;
-  return await callGemini(prompt, apiKey);
+  const parsed = await callGemini(prompt, apiKey, language);
+  return Array.isArray(parsed) ? parsed : (parsed?.questions || []);
 }
 
-async function evaluateAnswerWithGemini(question, answer, resumeContext, apiKey) {
+async function evaluateAnswerWithGemini(question, answer, resumeContext, apiKey, language = null) {
   // Pre-validate for obvious random keystroke gibberish or empty answer
   const validation = validateCandidateAnswer(answer);
   if (!validation.isValid && validation.type === 'gibberish') {
@@ -1659,7 +1743,7 @@ Return STRICT JSON with these exact keys:
 }
 `;
 
-  const parsed = await callGemini(prompt, apiKey);
+  const parsed = await callGemini(prompt, apiKey, language);
 
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('AI returned malformed evaluation data. Evaluation was not completed.');
@@ -1771,7 +1855,7 @@ Return STRICT JSON with these exact keys:
   };
 }
 
-async function generateRoadmapWithGemini(resume, targetRole, apiKey) {
+async function generateRoadmapWithGemini(resume, targetRole, apiKey, language = null) {
   const prompt = `
 You are a career mentor. Create a personalized learning roadmap to bridge skill gaps for the target role: "${targetRole}".
 Candidate Resume:
@@ -1783,10 +1867,10 @@ Return a JSON object with:
 - readinessScore (number 1-100)
 - phases (array of 3 objects with phase, title, duration, focus, skills [array of strings], objectives [array of strings], handsOnProject [string], recommendedResources [array of objects {title, type}])
 `;
-  return await callGemini(prompt, apiKey);
+  return await callGemini(prompt, apiKey, language);
 }
 
-async function optimizeBulletWithGemini(rawBullet, contextTech, apiKey) {
+async function optimizeBulletWithGemini(rawBullet, contextTech, apiKey, language = null) {
   const prompt = `
 Transform the weak resume bullet point into 3 high-impact STAR formatted bullet points.
 Weak bullet: "${rawBullet}"
@@ -1840,7 +1924,7 @@ Return a valid JSON object matching this structure:
   ]
 }
 `;
-  const result = await callGemini(prompt, apiKey);
+  const result = await callGemini(prompt, apiKey, language);
   if (result && Array.isArray(result.variations)) {
     return {
       original: result.original || rawBullet,
@@ -1902,7 +1986,7 @@ ${resume.links?.linkedin || ''}`;
   };
 }
 
-async function generateCoverLetterWithGemini(resume, companyName, targetRole, jobDescription, apiKey) {
+async function generateCoverLetterWithGemini(resume, companyName, targetRole, jobDescription, apiKey, language = null) {
   const prompt = `
 You are an executive career advisor. Write a tailored, impactful, professional cover letter for this candidate applying to ${companyName || 'Target Company'} for the role of ${targetRole || 'Software Engineer'}.
 Candidate Resume:
@@ -1917,10 +2001,10 @@ Return a JSON object with:
 - keyHighlights (array of 3 strings: bullet points of what was emphasized)
 - tone (string: e.g. "Confident, Technical & Impact-Driven")
 `;
-  return await callGemini(prompt, apiKey);
+  return await callGemini(prompt, apiKey, language);
 }
 
-async function chatCareerAdvisorWithGemini(messages, resumeContext, apiKey) {
+async function chatCareerAdvisorWithGemini(messages, resumeContext, apiKey, language = null) {
   const userRole = resumeContext.targetRole || 'Software Engineer';
   const candidateName = resumeContext.name || 'Candidate';
   const skillsList = [
@@ -1957,7 +2041,7 @@ Instructions:
   ]
 }
 `;
-  return await callGemini(prompt, apiKey);
+  return await callGemini(prompt, apiKey, language);
 }
 
 function chatCareerAdvisorLocal(messages, resumeContext) {

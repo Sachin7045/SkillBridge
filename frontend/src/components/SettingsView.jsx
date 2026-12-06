@@ -158,31 +158,55 @@ export default function SettingsView({
         <div className="flex items-center justify-between pb-4 border-b border-[#DCEAF5] dark:border-[#192E52] mb-5">
           <div className="flex items-center gap-2.5">
             <KeyRound className="w-4 h-4 text-[#006B83] dark:text-[#00E5FF]" />
-            <h3 className="text-sm font-bold text-[#102A43] dark:text-[#F1F5F9]">Google Gemini API Credentials</h3>
+            <h3 className="text-sm font-bold text-[#102A43] dark:text-[#F1F5F9]">OpenAI &amp; Google Gemini API Credentials</h3>
           </div>
           <span className={`text-[10px] uppercase font-bold px-2.5 py-0.5 rounded-full border ${
-            apiKey 
-              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' 
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
+            (inputKey || apiKey)?.trim().startsWith('sk-')
+              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+              : (inputKey || apiKey)?.trim()
+                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
           }`}>
-            {apiKey ? 'Live Connected' : 'Local Fallback Active'}
+            {(inputKey || apiKey)?.trim().startsWith('sk-')
+              ? 'OpenAI Connected'
+              : (inputKey || apiKey)?.trim()
+                ? 'Gemini Connected'
+                : 'Local Fallback Active'}
           </span>
         </div>
 
         <form onSubmit={handleSave} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-[#102A43] dark:text-slate-300 mb-1.5">
-              Gemini API Key
+              OpenAI (sk-...) or Gemini (AIza...) API Key
             </label>
             <input
               type="password"
               value={inputKey}
               onChange={(e) => setInputKey(e.target.value)}
-              placeholder="AIzaSy..."
+              placeholder="sk-... (OpenAI) or AIzaSy... (Gemini)"
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#EFF8FF] dark:bg-[#112242] border border-[#DCEAF5] dark:border-[#192E52] text-[#102A43] dark:text-white placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#00E5FF]/40 font-mono"
             />
+            <div className="flex flex-wrap items-center gap-4 mt-2 text-[11px]">
+              <a
+                href="https://platform.openai.com/api-keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-600 dark:text-emerald-400 hover:underline font-medium"
+              >
+                Get OpenAI API Key →
+              </a>
+              <a
+                href="https://aistudio.google.com/app/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#006B83] dark:text-[#00E5FF] hover:underline font-medium"
+              >
+                Get Google Gemini API Key →
+              </a>
+            </div>
             <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-2 leading-relaxed">
-              When omitted, SkillBridge seamlessly runs an <strong>intelligent offline heuristic AI engine</strong> that parses resume taxonomy, generates anchored questions, and calculates STAR adherence locally without external network dependencies.
+              SkillBridge auto-detects <strong>OpenAI (GPT-4o-mini)</strong> or <strong>Google Gemini</strong> and unlocks native interviews &amp; career coaching across 90+ country languages. When omitted, SkillBridge runs an <strong>intelligent offline heuristic AI engine</strong> without external network dependencies.
             </p>
           </div>
 

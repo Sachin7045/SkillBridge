@@ -150,6 +150,7 @@ app.get('/api/health', (req, res) => {
     platform: 'SkillBridge API',
     database: isMongoConnected() ? 'mongodb' : 'memory',
     timestamp: new Date().toISOString(),
+    openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY)
   });
 });
@@ -242,12 +243,12 @@ app.post('/api/resume/analyze', (req, res) => {
 // AI Mock Interview: Generate personalized questions
 app.post('/api/interview/generate-questions', async (req, res) => {
   try {
-    const { resume, category, apiKey } = req.body;
+    const { resume, category, apiKey, language } = req.body;
     if (!resume) {
       return res.status(400).json({ error: 'Resume data required' });
     }
 
-    const questions = await generateQuestions(resume, category || 'all', apiKey);
+    const questions = await generateQuestions(resume, category || 'all', apiKey, language);
     res.json({ success: true, questions });
   } catch (err) {
     res.status(500).json({ error: 'Failed to generate questions', details: err.message });
@@ -257,7 +258,7 @@ app.post('/api/interview/generate-questions', async (req, res) => {
 // AI Mock Interview: Evaluate Candidate Answer
 app.post('/api/interview/evaluate-answer', async (req, res) => {
   try {
-    const { question, answer, resumeContext, apiKey } = req.body;
+    const { question, answer, resumeContext, apiKey, language } = req.body;
     
     // Strict input validation
     if (!question || typeof question !== 'string' || !question.trim()) {
@@ -267,7 +268,7 @@ app.post('/api/interview/evaluate-answer', async (req, res) => {
       return res.status(400).json({ error: 'Answer cannot be empty. Please provide a response.' });
     }
 
-    const evaluation = await evaluateAnswer(question.trim(), answer.trim(), resumeContext || {}, apiKey);
+    const evaluation = await evaluateAnswer(question.trim(), answer.trim(), resumeContext || {}, apiKey, language);
     res.json({ success: true, evaluation });
   } catch (err) {
     console.error('Interview evaluation error:', err.message);
@@ -278,12 +279,12 @@ app.post('/api/interview/evaluate-answer', async (req, res) => {
 // Skill Bridge: Generate Learning Roadmap
 app.post('/api/roadmap/generate', async (req, res) => {
   try {
-    const { resume, targetRole, apiKey } = req.body;
+    const { resume, targetRole, apiKey, language } = req.body;
     if (!resume) {
       return res.status(400).json({ error: 'Resume data required' });
     }
 
-    const roadmap = await generateRoadmap(resume, targetRole || 'Full Stack Developer', apiKey);
+    const roadmap = await generateRoadmap(resume, targetRole || 'Full Stack Developer', apiKey, language);
     res.json({ success: true, roadmap });
   } catch (err) {
     res.status(500).json({ error: 'Failed to generate roadmap', details: err.message });
@@ -293,12 +294,12 @@ app.post('/api/roadmap/generate', async (req, res) => {
 // AI Bullet Optimizer: STAR rewrite
 app.post('/api/bullet/optimize', async (req, res) => {
   try {
-    const { bullet, contextTech, apiKey } = req.body;
+    const { bullet, contextTech, apiKey, language } = req.body;
     if (!bullet || String(bullet).trim().length === 0) {
       return res.status(400).json({ error: 'Bullet text is required' });
     }
 
-    const result = await optimizeBullet(bullet, contextTech, apiKey);
+    const result = await optimizeBullet(bullet, contextTech, apiKey, language);
     res.json({ success: true, result });
   } catch (err) {
     res.status(500).json({ error: 'Failed to optimize bullet', details: err.message });
@@ -308,12 +309,12 @@ app.post('/api/bullet/optimize', async (req, res) => {
 // AI Cover Letter Generator
 app.post('/api/cover-letter/generate', async (req, res) => {
   try {
-    const { resume, companyName, targetRole, jobDescription, apiKey } = req.body;
+    const { resume, companyName, targetRole, jobDescription, apiKey, language } = req.body;
     if (!resume) {
       return res.status(400).json({ error: 'Resume data required' });
     }
 
-    const coverLetter = await generateCoverLetter(resume, companyName, targetRole, jobDescription, apiKey);
+    const coverLetter = await generateCoverLetter(resume, companyName, targetRole, jobDescription, apiKey, language);
     res.json({ success: true, coverLetter });
   } catch (err) {
     res.status(500).json({ error: 'Failed to generate cover letter', details: err.message });
@@ -323,12 +324,12 @@ app.post('/api/cover-letter/generate', async (req, res) => {
 // AI Career Chatbot: Interactive Mentorship & Advisory
 app.post('/api/career/chat', async (req, res) => {
   try {
-    const { messages, resumeContext, apiKey } = req.body;
+    const { messages, resumeContext, apiKey, language } = req.body;
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: 'Messages array is required' });
     }
 
-    const chatResponse = await chatCareerAdvisor(messages, resumeContext || {}, apiKey);
+    const chatResponse = await chatCareerAdvisor(messages, resumeContext || {}, apiKey, language);
     res.json({ 
       success: true, 
       reply: chatResponse.reply || 'Here is my career advisory guidance.',

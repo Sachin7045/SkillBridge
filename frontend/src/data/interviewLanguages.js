@@ -1,110 +1,11 @@
 /**
  * SkillBridge Multilingual AI Interview Configuration & Translations
- * Supports 11+ Languages with Native Voice Synthesis & Speech Recognition Codes
+ * Supports 100+ World Languages & Country Locales with Voice Synthesis & Speech Recognition Codes
  */
+import { WORLD_LANGUAGES, LANGUAGE_REGIONS, POPULAR_LANGUAGE_IDS } from './worldLanguages';
 
-export const SUPPORTED_INTERVIEW_LANGUAGES = [
-  {
-    id: 'en-US',
-    name: 'English (US / Global)',
-    shortName: 'English',
-    nativeName: 'English',
-    flag: '🌐',
-    speechCode: 'en-US',
-    greeting: "Hello! Here is your interview question:"
-  },
-  {
-    id: 'hi-IN',
-    name: 'Hindi (हिन्दी)',
-    shortName: 'Hindi',
-    nativeName: 'हिन्दी',
-    flag: '🇮🇳',
-    speechCode: 'hi-IN',
-    greeting: "नमस्ते! आपका इंटरव्यू सवाल यह है:"
-  },
-  {
-    id: 'hinglish',
-    name: 'Hinglish (Hindi + English)',
-    shortName: 'Hinglish',
-    nativeName: 'Hinglish',
-    flag: '🇮🇳',
-    speechCode: 'hi-IN',
-    fallbackSpeechCode: 'en-IN',
-    greeting: "Hello candidate! Aapka agla interview question ye raha:"
-  },
-  {
-    id: 'es-ES',
-    name: 'Spanish (Español)',
-    shortName: 'Spanish',
-    nativeName: 'Español',
-    flag: '🇪🇸',
-    speechCode: 'es-ES',
-    greeting: "¡Hola! Aquí está su pregunta de entrevista:"
-  },
-  {
-    id: 'fr-FR',
-    name: 'French (Français)',
-    shortName: 'French',
-    nativeName: 'Français',
-    flag: '🇫🇷',
-    speechCode: 'fr-FR',
-    greeting: "Bonjour ! Voici votre question d'entretien :"
-  },
-  {
-    id: 'de-DE',
-    name: 'German (Deutsch)',
-    shortName: 'German',
-    nativeName: 'Deutsch',
-    flag: '🇩🇪',
-    speechCode: 'de-DE',
-    greeting: "Hallo! Hier ist Ihre Interviewfrage:"
-  },
-  {
-    id: 'ja-JP',
-    name: 'Japanese (日本語)',
-    shortName: 'Japanese',
-    nativeName: '日本語',
-    flag: '🇯🇵',
-    speechCode: 'ja-JP',
-    greeting: "こんにちは！面接の質問はこちらです："
-  },
-  {
-    id: 'zh-CN',
-    name: 'Chinese (中文)',
-    shortName: 'Chinese',
-    nativeName: '中文 (简体)',
-    flag: '🇨🇳',
-    speechCode: 'zh-CN',
-    greeting: "你好！这是您的面试问题："
-  },
-  {
-    id: 'ar-SA',
-    name: 'Arabic (العربية)',
-    shortName: 'Arabic',
-    nativeName: 'العربية',
-    flag: '🇸🇦',
-    speechCode: 'ar-SA',
-    greeting: "مرحباً! هذا هو سؤال المقابلة الخاص بك:"
-  },
-  {
-    id: 'ru-RU',
-    name: 'Russian (Русский)',
-    shortName: 'Russian',
-    nativeName: 'Русский',
-    flag: '🇷🇺',
-    speechCode: 'ru-RU',
-    greeting: "Здравствуйте! Вот ваш вопрос для собеседования:"
-  },
-  {
-    id: 'pt-BR',
-    name: 'Portuguese (Português)',
-    shortName: 'Portuguese',
-    nativeName: 'Português',
-    flag: '🇧🇷',
-    speechCode: 'pt-BR',
-    greeting: "Olá! Aqui está a sua pergunta da entrevista:"
-  }
-];
+export const SUPPORTED_INTERVIEW_LANGUAGES = WORLD_LANGUAGES;
+export { WORLD_LANGUAGES, LANGUAGE_REGIONS, POPULAR_LANGUAGE_IDS };
 
 export const UI_TRANSLATIONS = {
   'en-US': {

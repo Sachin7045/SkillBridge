@@ -37,44 +37,66 @@ export default function ApiKeyModal({ isOpen, onClose, apiKey, onSaveApiKey }) {
           </div>
           <div>
             <h3 className="text-lg font-bold text-white">Evaluation Engine Settings</h3>
-            <p className="text-xs text-slate-400">Configure Cloud Reasoning API or Built-in Local Engine</p>
+            <p className="text-xs text-slate-400">Configure OpenAI, Google Gemini, or Built-in Local Engine</p>
           </div>
         </div>
 
         <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 mb-4 text-xs text-slate-300 space-y-2">
-          <div className="flex items-center gap-2 text-blue-400 font-semibold">
-            <Settings className="w-3.5 h-3.5" />
-            <span>Dual Evaluation Modes</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-blue-400 font-semibold">
+              <Settings className="w-3.5 h-3.5" />
+              <span>Multi-Provider Reasoning Modes</span>
+            </div>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+              inputKey.trim().startsWith('sk-')
+                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                : inputKey.trim()
+                  ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+            }`}>
+              {inputKey.trim().startsWith('sk-') ? 'OpenAI API' : inputKey.trim() ? 'Google Gemini' : 'Local Engine'}
+            </span>
           </div>
           <p>
             • <strong className="text-white">Built-in Local Engine:</strong> Operates 100% offline out-of-the-box with zero setup, evaluating rubric parameters, ATS metrics, and STAR rewrites.
           </p>
           <p>
-            • <strong className="text-white">Cloud Reasoning Engine:</strong> Add an optional Google Gemini key to enable live conversational mock interviews and dynamic question generation.
+            • <strong className="text-white">OpenAI or Gemini Cloud API:</strong> Paste an <code className="text-emerald-400">sk-...</code> (OpenAI) or <code className="text-blue-400">AIza...</code> (Gemini) key for native mock interviews & career chat in 90+ country languages.
           </p>
         </div>
 
         <div className="space-y-3 mb-6">
           <label className="block text-xs font-semibold text-slate-300">
-            Cloud Engine API Key (Optional)
+            OpenAI or Gemini API Key (Optional)
           </label>
           <input
             type="password"
             value={inputKey}
             onChange={(e) => setInputKey(e.target.value)}
-            placeholder="AIzaSy..."
+            placeholder="sk-... (OpenAI) or AIzaSy... (Gemini)"
             className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-mono"
           />
-          <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
-            <a
-              href="https://aistudio.google.com/app/apikey"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-blue-400 hover:text-blue-300 hover:underline"
-            >
-              <span>Get API key from Google Cloud</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
+            <div className="flex items-center gap-3">
+              <a
+                href="https://platform.openai.com/api-keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline"
+              >
+                <span>OpenAI Key</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href="https://aistudio.google.com/app/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-blue-400 hover:text-blue-300 hover:underline"
+              >
+                <span>Gemini Key</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
             <span className="flex items-center gap-1 text-slate-500">
               <ShieldCheck className="w-3 h-3" /> Stored locally in browser
             </span>

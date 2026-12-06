@@ -1,5 +1,6 @@
 import assert from 'node:assert';
-import { evaluateAnswer } from './services/aiService.js';
+import { evaluateAnswer, resolveAiProvider, buildLanguageInstruction } from './services/aiService.js';
+import { WORLD_LANGUAGES, LANGUAGE_REGIONS } from '../frontend/src/data/worldLanguages.js';
 
 console.log('=== Running Multilingual AI Interview Evaluation Tests ===\n');
 
@@ -40,12 +41,37 @@ async function testMultilingual() {
   console.log(`✓ PASS: Hindi non-attempt correctly flagged as ${hindiNonAttemptEval.validity.status}`);
 
   // 5. Hinglish Non-Attempt ("mujhe nahi pata")
+  console.log('\n--- 5. Testing Hinglish Non-Attempt Detection ---');
   const hinglishNonAttempt = "mujhe nahi pata";
   const hinglishNonAttemptEval = await evaluateAnswer(question, hinglishNonAttempt, { category: 'Technical' });
   assert(hinglishNonAttemptEval.validity.status === 'INSUFFICIENT', "Hinglish 'mujhe nahi pata' recognized as INSUFFICIENT non-attempt");
   console.log(`✓ PASS: Hinglish non-attempt correctly flagged as ${hinglishNonAttemptEval.validity.status}`);
 
-  console.log('\n=== ALL MULTILINGUAL INTERVIEW CHECKS PASSED! ===');
+  // 6. OpenAI vs Gemini Provider Auto-Detection
+  console.log('\n--- 6. Testing OpenAI & Gemini Provider Resolution ---');
+  const openaiRes = resolveAiProvider('sk-proj-sample-key-12345');
+  assert.strictEqual(openaiRes.provider, 'openai', 'sk-* keys must resolve to openai');
+  assert.strictEqual(openaiRes.isUserProvided, true, 'sk-* must be flagged as user provided');
+  const geminiRes = resolveAiProvider('AIzaSySampleGeminiKey');
+  assert.strictEqual(geminiRes.provider, 'gemini', 'AIza* keys must resolve to gemini');
+  assert.strictEqual(geminiRes.isUserProvided, true, 'AIza* must be flagged as user provided');
+  console.log('✓ PASS: Provider auto-detection routes sk-* to OpenAI and AIza* to Gemini');
+
+  // 7. Global Country Language Prompt Directive & Catalog Coverage
+  console.log('\n--- 7. Testing All-Countries Global Language Catalog & OpenAI Directive ---');
+  assert(WORLD_LANGUAGES.length >= 90, `Expected >= 90 country languages, found ${WORLD_LANGUAGES.length}`);
+  for (const region of ['Asia', 'Europe', 'Americas', 'Middle East', 'Africa', 'Oceania']) {
+    assert(LANGUAGE_REGIONS.includes(region), `Missing region ${region}`);
+    const countInRegion = WORLD_LANGUAGES.filter((l) => l.region === region).length;
+    assert(countInRegion >= 2, `Expected multiple languages in region ${region}, got ${countInRegion}`);
+  }
+  const jpLang = WORLD_LANGUAGES.find((l) => l.id === 'ja-JP');
+  assert(jpLang && jpLang.country === 'Japan', 'Expected Japan (ja-JP) in catalog');
+  const directive = buildLanguageInstruction(jpLang);
+  assert(directive.includes('Japanese') && directive.includes('Japan'), 'Language directive must instruct OpenAI/Gemini to answer in target country language');
+  console.log(`✓ PASS: Verified ${WORLD_LANGUAGES.length} world country languages across all 6 global regions + OpenAI directive`);
+
+  console.log('\n=== ALL MULTILINGUAL & OPENAI GLOBAL LANGUAGE CHECKS PASSED! ===');
 }
 
 testMultilingual().catch(err => {

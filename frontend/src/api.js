@@ -53,21 +53,21 @@ export async function analyzeResumeApi(resume, targetRole, jobDescription, custo
   return res.json();
 }
 
-export async function generateQuestionsApi(resume, category, apiKey) {
+export async function generateQuestionsApi(resume, category, apiKey, language = null) {
   const res = await fetch(`${API_BASE}/interview/generate-questions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resume, category, apiKey })
+    body: JSON.stringify({ resume, category, apiKey, language })
   });
   if (!res.ok) throw new Error('Failed to generate interview questions');
   return res.json();
 }
 
-export async function evaluateAnswerApi(question, answer, resumeContext, apiKey) {
+export async function evaluateAnswerApi(question, answer, resumeContext, apiKey, language = null) {
   const res = await fetch(`${API_BASE}/interview/evaluate-answer`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, answer, resumeContext, apiKey })
+    body: JSON.stringify({ question, answer, resumeContext, apiKey, language })
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -76,41 +76,41 @@ export async function evaluateAnswerApi(question, answer, resumeContext, apiKey)
   return res.json();
 }
 
-export async function generateRoadmapApi(resume, targetRole, apiKey) {
+export async function generateRoadmapApi(resume, targetRole, apiKey, language = null) {
   const res = await fetch(`${API_BASE}/roadmap/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resume, targetRole, apiKey })
+    body: JSON.stringify({ resume, targetRole, apiKey, language })
   });
   if (!res.ok) throw new Error('Failed to generate roadmap');
   return res.json();
 }
 
-export async function optimizeBulletApi(bullet, contextTech, apiKey) {
+export async function optimizeBulletApi(bullet, contextTech, apiKey, language = null) {
   const res = await fetch(`${API_BASE}/bullet/optimize`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ bullet, contextTech, apiKey })
+    body: JSON.stringify({ bullet, contextTech, apiKey, language })
   });
   if (!res.ok) throw new Error('Failed to optimize bullet');
   return res.json();
 }
 
-export async function generateCoverLetterApi(resume, companyName, targetRole, jobDescription, apiKey) {
+export async function generateCoverLetterApi(resume, companyName, targetRole, jobDescription, apiKey, language = null) {
   const res = await fetch(`${API_BASE}/cover-letter/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resume, companyName, targetRole, jobDescription, apiKey })
+    body: JSON.stringify({ resume, companyName, targetRole, jobDescription, apiKey, language })
   });
   if (!res.ok) throw new Error('Failed to generate cover letter');
   return res.json();
 }
 
-export async function chatCareerApi(messages, resumeContext, apiKey) {
+export async function chatCareerApi(messages, resumeContext, apiKey, language = null) {
   const res = await fetch(`${API_BASE}/career/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, resumeContext, apiKey })
+    body: JSON.stringify({ messages, resumeContext, apiKey, language })
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

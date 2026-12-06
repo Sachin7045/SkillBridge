@@ -28,12 +28,17 @@ import {
   Square,
   Eye,
   EyeOff,
-  Headphones
+  Headphones,
+  Search,
+  ChevronDown,
+  X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { generateQuestionsApi, evaluateAnswerApi } from '../api';
 import { 
-  SUPPORTED_INTERVIEW_LANGUAGES, 
+  SUPPORTED_INTERVIEW_LANGUAGES,
+  LANGUAGE_REGIONS,
+  POPULAR_LANGUAGE_IDS,
   UI_TRANSLATIONS, 
   getTranslatedQuestion, 
   getSimulatedVoiceAnswer 
@@ -118,7 +123,21 @@ export default function AiMockInterviewer({
   const [isSimulatingSpeech, setIsSimulatingSpeech] = useState(false);
   const [isSpeakingQuestion, setIsSpeakingQuestion] = useState(false);
   const [isListeningMic, setIsListeningMic] = useState(false);
+  const [isLangPickerOpen, setIsLangPickerOpen] = useState(false);
+  const [langSearch, setLangSearch] = useState('');
+  const [langRegion, setLangRegion] = useState('All');
   const recognitionRef = React.useRef(null);
+  const langPickerRef = React.useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (langPickerRef.current && !langPickerRef.current.contains(event.target)) {
+        setIsLangPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Initialize Speech Synthesis Voices
   useEffect(() => {
@@ -171,7 +190,8 @@ export default function AiMockInterviewer({
         targetRole: targetJob.title || resume?.targetRole,
         targetCompany: targetJob.company
       } : resume;
-      const res = await generateQuestionsApi(effectiveResume, category, apiKey);
+      const langObj = SUPPORTED_INTERVIEW_LANGUAGES.find(l => l.id === selectedLang) || SUPPORTED_INTERVIEW_LANGUAGES[0];
+      const res = await generateQuestionsApi(effectiveResume, category, apiKey, langObj);
       setQuestions(res.questions || []);
       setSelectedQuestionIndex(0);
       setCandidateAnswer('');
@@ -193,6 +213,8 @@ export default function AiMockInterviewer({
 
   const handleSelectLanguage = (langId) => {
     setSelectedLang(langId);
+    setIsLangPickerOpen(false);
+    setLangSearch('');
     try {
       localStorage.setItem('skillbridge_interview_lang', langId);
     } catch (e) {}
@@ -201,6 +223,24 @@ export default function AiMockInterviewer({
       setIsSpeakingQuestion(false);
     }
   };
+
+  const filteredLanguages = React.useMemo(() => {
+    const q = langSearch.trim().toLowerCase();
+    return SUPPORTED_INTERVIEW_LANGUAGES.filter((l) => {
+      const matchesRegion =
+        langRegion === 'All' ||
+        (langRegion === 'Popular' ? POPULAR_LANGUAGE_IDS.includes(l.id) : l.region === langRegion);
+      if (!matchesRegion) return false;
+      if (!q) return true;
+      return (
+        l.name.toLowerCase().includes(q) ||
+        (l.nativeName || '').toLowerCase().includes(q) ||
+        (l.country || '').toLowerCase().includes(q) ||
+        (l.region || '').toLowerCase().includes(q) ||
+        l.id.toLowerCase().includes(q)
+      );
+    });
+  }, [langSearch, langRegion]);
 
   const handleToggleAutoAsk = () => {
     setIsAutoAskEnabled(prev => {
@@ -348,7 +388,8 @@ export default function AiMockInterviewer({
           category: currentQuestion.category,
           topic: currentQuestion.topic
         },
-        apiKey
+        apiKey,
+        activeLangConfig
       );
 
       if (!res || !res.evaluation) {
@@ -507,20 +548,102 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
 
         {/* Category switcher, Multilingual selector & Session Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Language Selector */}
-          <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5" title="Interview & Speech Language">
-            <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <select
-              value={selectedLang}
-              onChange={(e) => handleSelectLanguage(e.target.value)}
-              className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer font-medium"
+          {/* Global Country & Language Selector */}
+          <div className="relative" ref={langPickerRef}>
+            <button
+              type="button"
+              onClick={() => setIsLangPickerOpen(prev => !prev)}
+              className="flex items-center gap-2 bg-slate-950 hover:bg-slate-900 border border-slate-700 hover:border-cyan-500/50 rounded-xl px-3 py-1.5 text-xs text-slate-200 font-medium transition shadow-sm"
+              title="Select any Country / World Language (OpenAI & Gemini)"
             >
-              {SUPPORTED_INTERVIEW_LANGUAGES.map(lang => (
-                <option key={lang.id} value={lang.id} className="bg-slate-900 text-white py-1">
-                  {lang.flag} {lang.name}
-                </option>
-              ))}
-            </select>
+              <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>{activeLangConfig.flag}</span>
+              <span className="max-w-[150px] truncate">{activeLangConfig.country} · {activeLangConfig.name}</span>
+              <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 text-[10px] font-bold">
+                {SUPPORTED_INTERVIEW_LANGUAGES.length}
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isLangPickerOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {isLangPickerOpen && (
+              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-slate-950 border border-slate-700 rounded-2xl shadow-2xl z-50 overflow-hidden">
+                <div className="p-3 border-b border-slate-800 space-y-2.5 bg-slate-900/90">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                      All Countries &amp; Languages ({SUPPORTED_INTERVIEW_LANGUAGES.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsLangPickerOpen(false)}
+                      className="text-slate-400 hover:text-white p-0.5"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={langSearch}
+                      onChange={(e) => setLangSearch(e.target.value)}
+                      placeholder="Search country or language (e.g. Japan, Swahili, French)..."
+                      autoFocus
+                      className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {['All', 'Popular', ...LANGUAGE_REGIONS.filter(r => r !== 'All')].map((region) => (
+                      <button
+                        key={region}
+                        type="button"
+                        onClick={() => setLangRegion(region)}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition border ${
+                          langRegion === region
+                            ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                        }`}
+                      >
+                        {region}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="max-h-64 overflow-y-auto divide-y divide-slate-800/60">
+                  {filteredLanguages.length === 0 ? (
+                    <div className="p-4 text-center text-xs text-slate-500">
+                      No matching country or language found.
+                    </div>
+                  ) : (
+                    filteredLanguages.map((lang) => (
+                      <button
+                        key={lang.id}
+                        type="button"
+                        onClick={() => handleSelectLanguage(lang.id)}
+                        className={`w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-900 transition ${
+                          selectedLang === lang.id ? 'bg-cyan-500/10' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base shrink-0">{lang.flag}</span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-100 truncate">
+                              {lang.name} <span className="text-slate-400 font-normal">({lang.nativeName})</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              {lang.country} · {lang.region}
+                            </div>
+                          </div>
+                        </div>
+                        {selectedLang === lang.id && (
+                          <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                        )}
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           <select

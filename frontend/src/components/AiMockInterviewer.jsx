@@ -10,6 +10,7 @@ import {
   Award, 
   BookOpen, 
   RefreshCw, 
+  ChevronLeft,
   ChevronRight,
   MessageSquare,
   Volume2,
@@ -114,7 +115,7 @@ export default function AiMockInterviewer({
   const [showOriginalEnglish, setShowOriginalEnglish] = useState(false);
   const [availableVoices, setAvailableVoices] = useState([]);
   
-  // Persistent session evaluation store
+  // Persistent session evaluation store synced with active resume
   const sessionKey = `skillbridge_interview_session_${resume?.id || 'default'}`;
   const [evaluations, setEvaluations] = useState(() => {
     try {
@@ -125,6 +126,34 @@ export default function AiMockInterviewer({
     }
   });
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(sessionKey);
+      setEvaluations(saved ? JSON.parse(saved) : {});
+    } catch {
+      setEvaluations({});
+    }
+  }, [sessionKey]);
+
+  const getEvalKey = (q) => {
+    if (!q) return '';
+    return `${q.id || 'q'}::${String(q.question || '').slice(0, 40)}`;
+  };
+
+  const getEvalForQuestion = (q) => {
+    if (!q) return null;
+    const compositeKey = getEvalKey(q);
+    if (evaluations[compositeKey]) return evaluations[compositeKey];
+    const legacy = evaluations[q.id];
+    if (legacy && (!legacy.questionText || legacy.questionText === q.question)) {
+      return legacy;
+    }
+    return null;
+  };
+
+  const [refreshSeed, setRefreshSeed] = useState(0);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const prevTargetJobRef = React.useRef(targetJob);
   const [isSimulatingSpeech, setIsSimulatingSpeech] = useState(false);
   const [isSpeakingQuestion, setIsSpeakingQuestion] = useState(false);
   const [isListeningMic, setIsListeningMic] = useState(false);
@@ -139,7 +168,7 @@ export default function AiMockInterviewer({
 
   const isCompanyPack = /tcs|wipro/i.test(category);
 
-  // Sync company pack automatically when launched from a TCS or Wipro application
+  // Sync company pack when launched from TCS/Wipro job context, and reset when cleared
   useEffect(() => {
     const comp = String(targetJob?.company || '').toLowerCase();
     if (comp.includes('tcs') && comp.includes('wipro')) {
@@ -148,7 +177,11 @@ export default function AiMockInterviewer({
       setCategory('TCS');
     } else if (comp.includes('wipro')) {
       setCategory('Wipro');
+    } else if (prevTargetJobRef.current && !targetJob) {
+      setCategory('all');
+      setCompanyRoundFilter('all');
     }
+    prevTargetJobRef.current = targetJob;
   }, [targetJob]);
 
   // Fetch company prep blueprint guides for TCS & Wipro
@@ -209,12 +242,19 @@ export default function AiMockInterviewer({
     setShowStudyModelAnswer(false);
   }, [selectedQuestionIndex, selectedLang]);
 
-  // Load questions when resume, category, round filter, or target job changes
+  // Load questions when resume, category, round filter, target job, or refreshSeed changes
   useEffect(() => {
-    loadQuestions();
-  }, [resume, category, companyRoundFilter, targetJob]);
+    loadQuestions(refreshSeed);
+  }, [resume, category, companyRoundFilter, targetJob, refreshSeed]);
 
-  const loadQuestions = async () => {
+  // Also regenerate questions natively when language changes and an external API key is active
+  useEffect(() => {
+    if (apiKey && String(apiKey).trim().length > 5) {
+      loadQuestions(refreshSeed);
+    }
+  }, [selectedLang]);
+
+  const loadQuestions = async (seedToUse = refreshSeed) => {
     setIsLoadingQuestions(true);
     setEvalError(null);
     try {
@@ -227,10 +267,12 @@ export default function AiMockInterviewer({
       const effectiveCategory = (/tcs|wipro/i.test(category) && companyRoundFilter !== 'all')
         ? `${category}:${companyRoundFilter}`
         : category;
-      const res = await generateQuestionsApi(effectiveResume, effectiveCategory, apiKey, langObj);
-      setQuestions(res.questions || []);
+      const res = await generateQuestionsApi(effectiveResume, effectiveCategory, apiKey, langObj, seedToUse);
+      const nextQuestions = res.questions || [];
+      setQuestions(nextQuestions);
       setSelectedQuestionIndex(0);
-      setCandidateAnswer('');
+      const firstEv = nextQuestions[0] ? getEvalForQuestion(nextQuestions[0]) : null;
+      setCandidateAnswer(firstEv?.submittedAnswer || '');
       setShowStudyModelAnswer(false);
     } catch (err) {
       console.error(err);
@@ -241,7 +283,7 @@ export default function AiMockInterviewer({
   };
 
   const currentQuestion = questions[selectedQuestionIndex];
-  const currentEvaluation = currentQuestion ? evaluations[currentQuestion.id] : null;
+  const currentEvaluation = getEvalForQuestion(currentQuestion);
 
   const activeLangConfig = SUPPORTED_INTERVIEW_LANGUAGES.find(l => l.id === selectedLang) || SUPPORTED_INTERVIEW_LANGUAGES[0];
   const uiText = UI_TRANSLATIONS[selectedLang] || UI_TRANSLATIONS['en-US'];
@@ -433,11 +475,13 @@ export default function AiMockInterviewer({
         throw new Error('Evaluation service returned an empty or invalid response.');
       }
 
-      // Store evaluation anchored to the specific submitted answer
+      // Store evaluation anchored to both question ID and exact question prompt
+      const evalKey = getEvalKey(currentQuestion);
       const nextEvaluations = {
         ...evaluations,
-        [currentQuestion.id]: {
+        [evalKey]: {
           ...res.evaluation,
+          questionText: currentQuestion.question,
           submittedAnswer: trimmedAnswer
         }
       };
@@ -484,10 +528,10 @@ export default function AiMockInterviewer({
   };
 
   const handleResetSession = () => {
-    if (window.confirm('Reset all saved mock interview evaluations for this session?')) {
-      setEvaluations({});
-      try { localStorage.removeItem(sessionKey); } catch (e) {}
-    }
+    setEvaluations({});
+    setCandidateAnswer('');
+    setConfirmReset(false);
+    try { localStorage.removeItem(sessionKey); } catch (e) {}
   };
 
   const handleExportInterviewSession = () => {
@@ -701,10 +745,10 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
           </select>
 
           <button
-            onClick={loadQuestions}
+            onClick={() => setRefreshSeed((s) => s + 1)}
             disabled={isLoadingQuestions}
             className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 border border-slate-700 hover:border-slate-600 rounded-xl text-xs text-slate-300 transition"
-            title="Generate fresh questions"
+            title="Generate or rotate fresh interview questions"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoadingQuestions ? 'animate-spin text-blue-400' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
@@ -721,13 +765,32 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
                 <span className="hidden sm:inline">Export Report</span>
               </button>
 
-              <button
-                onClick={handleResetSession}
-                className="flex items-center gap-1 px-2.5 py-2 bg-slate-900 border border-slate-700 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 rounded-xl text-xs transition"
-                title="Reset session evaluations"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
+              {confirmReset ? (
+                <div className="flex items-center gap-1 bg-slate-900 border border-rose-500/40 rounded-xl px-2 py-1">
+                  <button
+                    type="button"
+                    onClick={handleResetSession}
+                    className="text-[11px] font-bold text-rose-400 hover:text-rose-300 px-1.5"
+                  >
+                    Confirm Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="text-[11px] text-slate-400 hover:text-white px-1"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmReset(true)}
+                  className="flex items-center gap-1 px-2.5 py-2 bg-slate-900 border border-slate-700 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 rounded-xl text-xs transition"
+                  title="Reset session evaluations"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              )}
             </>
           )}
         </div>
@@ -863,16 +926,17 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
               Interview Questions ({questions.length})
             </h3>
             
-            <div className="space-y-2">
+            <div className="space-y-2 max-h-[680px] overflow-y-auto pr-1">
               {questions.map((q, idx) => {
                 const isSelected = idx === selectedQuestionIndex;
-                const isDone = Boolean(evaluations[q.id]);
+                const qEval = getEvalForQuestion(q);
+                const isDone = Boolean(qEval);
                 return (
                   <div
                     key={q.id || idx}
                     onClick={() => {
                       setSelectedQuestionIndex(idx);
-                      setCandidateAnswer(evaluations[q.id]?.submittedAnswer || '');
+                      setCandidateAnswer(qEval?.submittedAnswer || '');
                     }}
                     className={`p-3.5 rounded-2xl border transition-all cursor-pointer space-y-2 ${
                       isSelected
@@ -897,28 +961,28 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
                           {q.difficulty}
                         </span>
                         {isDone && (
-                          evaluations[q.id].validity?.status === 'INVALID' || evaluations[q.id].score === null ? (
+                          qEval.validity?.status === 'INVALID' || qEval.score === null ? (
                             <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">
                               Invalid Response
                             </span>
-                          ) : evaluations[q.id].validity?.status === 'INSUFFICIENT' ? (
+                          ) : qEval.validity?.status === 'INSUFFICIENT' ? (
                             <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
                               Insufficient
                             </span>
                           ) : (
                             <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                              evaluations[q.id].score >= 7.5 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
-                              evaluations[q.id].score >= 4.5 ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
+                              qEval.score >= 7.5 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
+                              qEval.score >= 4.5 ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
                               'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                             }`}>
-                              Score: {evaluations[q.id].score}/10
+                              Score: {qEval.score}/10
                             </span>
                           )
                         )}
                       </div>
                     </div>
                     <p className="text-xs font-medium text-slate-200 line-clamp-2">
-                      {q.question}
+                      {getTranslatedQuestion(q.question, selectedLang)}
                     </p>
                     {q.contextAnchor && (
                       <div className="text-[10px] text-slate-500 flex items-center gap-1">
@@ -1056,6 +1120,36 @@ ${ev.modelAnswer || ev.idealAnswer || 'N/A'}
                       <span className="text-xs font-bold text-cyan-400 uppercase tracking-wide">
                         Question {selectedQuestionIndex + 1} of {questions.length}
                       </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={selectedQuestionIndex === 0}
+                          onClick={() => {
+                            const prevIdx = Math.max(0, selectedQuestionIndex - 1);
+                            const prevQ = questions[prevIdx];
+                            setSelectedQuestionIndex(prevIdx);
+                            setCandidateAnswer(getEvalForQuestion(prevQ)?.submittedAnswer || '');
+                          }}
+                          className="p-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed transition"
+                          title="Previous Question"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={selectedQuestionIndex >= questions.length - 1}
+                          onClick={() => {
+                            const nextIdx = Math.min(questions.length - 1, selectedQuestionIndex + 1);
+                            const nextQ = questions[nextIdx];
+                            setSelectedQuestionIndex(nextIdx);
+                            setCandidateAnswer(getEvalForQuestion(nextQ)?.submittedAnswer || '');
+                          }}
+                          className="p-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed transition"
+                          title="Next Question"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                       {(() => {
                         const activeBadge = getCategoryBadge(currentQuestion.category);
                         return (

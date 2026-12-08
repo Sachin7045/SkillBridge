@@ -249,12 +249,12 @@ app.post('/api/resume/analyze', (req, res) => {
 // AI Mock Interview: Generate personalized questions
 app.post('/api/interview/generate-questions', async (req, res) => {
   try {
-    const { resume, category, apiKey, language } = req.body;
+    const { resume, category, apiKey, language, refreshSeed } = req.body;
     if (!resume) {
       return res.status(400).json({ error: 'Resume data required' });
     }
 
-    const questions = await generateQuestions(resume, category || 'all', apiKey, language);
+    const questions = await generateQuestions(resume, category || 'all', apiKey, language, Number(refreshSeed) || 0);
     res.json({ success: true, questions });
   } catch (err) {
     res.status(500).json({ error: 'Failed to generate questions', details: err.message });

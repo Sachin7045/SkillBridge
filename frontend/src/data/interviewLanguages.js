@@ -397,15 +397,17 @@ export function getSimulatedVoiceAnswer(category, topic, questionText, langId) {
   const top = String(topic || '').toLowerCase();
   const qText = String(questionText || '').toLowerCase();
 
-  const isBehavioral = cat.includes('behavioral') || cat.includes('star') || top.includes('conflict') || top.includes('outage');
+  const isBehavioral = cat.includes('behavioral') || cat.includes('star') || cat.includes('mr') || cat.includes('managerial') || cat.includes('hr') || top.includes('conflict') || top.includes('outage') || qText.includes('why tcs') || qText.includes('why wipro');
+  const isOop = qText.includes('oops') || qText.includes('encapsulation') || qText.includes('abstract class') || qText.includes('polymorphism') || qText.includes('jdk');
   const isFrontend = cat.includes('frontend') || top.includes('dom') || top.includes('react') || top.includes('vitals');
-  const isDatabase = cat.includes('database') || top.includes('sql') || top.includes('index') || top.includes('explain') || top.includes('lock');
-  const isDevOps = cat.includes('devops') || top.includes('kubernetes') || top.includes('ci/cd') || top.includes('terraform');
+  const isDatabase = cat.includes('database') || cat.includes('dbms') || cat.includes('sql') || top.includes('sql') || top.includes('index') || top.includes('explain') || top.includes('lock') || top.includes('normalization') || qText.includes('having');
+  const isDevOps = cat.includes('devops') || top.includes('kubernetes') || top.includes('ci/cd') || top.includes('terraform') || qText.includes('docker');
   const isDataEng = cat.includes('data engineering') || top.includes('kafka') || top.includes('spark') || top.includes('lakehouse');
   const isAI = cat.includes('ai') || cat.includes('machine learning') || top.includes('rag') || top.includes('vector') || top.includes('llm');
   const isSecurity = cat.includes('security') || cat.includes('cybersecurity') || top.includes('owasp') || top.includes('pkce') || top.includes('oauth');
   const isMobile = cat.includes('mobile') || top.includes('offline') || top.includes('react native') || top.includes('bridge');
   const isSRE = cat.includes('testing') || cat.includes('sre') || top.includes('tracing') || top.includes('slo') || top.includes('pyramid');
+  const isOsNet = qText.includes('deadlock') || qText.includes('process') || qText.includes('tcp') || qText.includes('osi') || qText.includes('paging');
 
   if (langId === 'hi-IN') {
     if (isBehavioral) {
@@ -504,7 +506,16 @@ export function getSimulatedVoiceAnswer(category, topic, questionText, langId) {
     return `Em minha experiência anterior, desacoplamos nossos microsserviços integrando mensageria com Kafka e cache distribuído com Redis. Isso permitiu suportar picos de 25.000 requisições por segundo com latência p99 abaixo de 45ms.`;
   }
 
-  // Default English
+  // Default English (aligned across CS, TCS/Wipro, and System Design topics)
+  if (isOop) {
+    return `Object-Oriented Programming is built on four pillars: Encapsulation protects internal object state using private fields and getters/setters; Abstraction hides internal complexity behind clean interfaces or abstract classes; Inheritance promotes code reuse via parent-child relationships; and Polymorphism enables compile-time method overloading (different parameter lists) and runtime method overriding via dynamic dispatch.`;
+  }
+  if (isDatabase) {
+    return `For database optimization and integrity, normalization through 1NF, 2NF, 3NF, and BCNF removes partial and transitive anomalies while ACID transactions guarantee Atomicity, Consistency, Isolation, and Durability. In SQL queries, WHERE filters individual rows before GROUP BY executes, whereas HAVING filters aggregated groups after GROUP BY, and composite B-Tree indexes eliminate slow full-table scans.`;
+  }
+  if (isOsNet) {
+    return `Operating Systems isolate Processes with separate virtual address spaces while sibling Threads within a process share heap memory for fast context switching. Deadlock occurs only when all four Coffman conditions hold—Mutual Exclusion, Hold and Wait, No Preemption, and Circular Wait—which we prevent using global lock ordering. In networking, TCP uses a 3-way handshake for reliable ordered delivery whereas UDP prioritizes low-latency streaming.`;
+  }
   if (isBehavioral) {
     return `In a critical release at my previous company where requirements shifted 48 hours before launch, I took proactive ownership. Situation: A scope change risked missing our key enterprise client SLA. Task: Protect release stability without introducing regressions. Action: I immediately negotiated a core MVP scope with product managers, wrote automated integration tests for critical payment paths, and held twice-daily syncs to clear blockers. Result: We shipped on schedule with zero critical bugs and achieved 99.98% uptime on launch day.`;
   }

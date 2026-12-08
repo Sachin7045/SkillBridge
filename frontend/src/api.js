@@ -53,11 +53,11 @@ export async function analyzeResumeApi(resume, targetRole, jobDescription, custo
   return res.json();
 }
 
-export async function generateQuestionsApi(resume, category, apiKey, language = null) {
+export async function generateQuestionsApi(resume, category, apiKey, language = null, refreshSeed = 0) {
   const res = await fetch(`${API_BASE}/interview/generate-questions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resume, category, apiKey, language })
+    body: JSON.stringify({ resume, category, apiKey, language, refreshSeed })
   });
   if (!res.ok) throw new Error('Failed to generate interview questions');
   return res.json();

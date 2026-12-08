@@ -46,16 +46,16 @@ export function buildLanguageInstruction(language = null) {
   return `\nGLOBAL LANGUAGE DIRECTIVE: You MUST communicate in ${name}${nativeName ? ` (${nativeName})` : ''}${country ? ` for ${country}` : ''} [Locale: ${id}]. Keep JSON keys strictly in English, and write all natural-language values in ${name}.\n`;
 }
 
-export async function generateQuestions(resume, category = "all", apiKey = null, language = null) {
+export async function generateQuestions(resume, category = "all", apiKey = null, language = null, refreshSeed = 0) {
   const creds = resolveAiProvider(apiKey);
   if (creds.key) {
     try {
-      return await generateQuestionsWithGemini(resume, category, creds.key, language);
+      return await generateQuestionsWithGemini(resume, category, creds.key, language, refreshSeed);
     } catch (err) {
       console.warn(`${creds.provider.toUpperCase()} API call failed, falling back to smart local AI engine:`, err.message);
     }
   }
-  return generateQuestionsLocal(resume, category);
+  return generateQuestionsLocal(resume, category, refreshSeed);
 }
 
 export async function evaluateAnswer(question, answer, resumeContext = {}, apiKey = null, language = null) {
@@ -131,7 +131,7 @@ export async function chatCareerAdvisor(messages, resumeContext = {}, apiKey = n
 // LOCAL INTELLIGENT HEURISTIC AI ENGINE
 // ==========================================
 
-function generateQuestionsLocal(resume, category) {
+function generateQuestionsLocal(resume, category, refreshSeed = 0) {
   const safeResume = resume || {};
   const experiences = safeResume.experience || [];
   const topExp = experiences[0] || { role: 'Software Engineer', company: 'a tech company', bullets: [] };
@@ -514,6 +514,13 @@ function generateQuestionsLocal(resume, category) {
     },
   ];
 
+  const rotateIfRefreshed = (list) => {
+    const seed = Number(refreshSeed) || 0;
+    if (!Array.isArray(list) || list.length <= 1 || seed <= 0) return list;
+    const shift = seed % list.length;
+    return shift === 0 ? [...list.slice(1), list[0]] : [...list.slice(shift), ...list.slice(0, shift)];
+  };
+
   if (category && category !== 'all') {
     const catLower = category.toLowerCase().trim();
 
@@ -531,7 +538,7 @@ function generateQuestionsLocal(resume, category) {
         catLower.includes('technical') ? 'technical' :
         'all'
       );
-      return getCompanyQuestions(targetCompany, targetRound);
+      return rotateIfRefreshed(getCompanyQuestions(targetCompany, targetRound));
     }
 
     const filtered = questions.filter(q => {
@@ -555,10 +562,10 @@ function generateQuestionsLocal(resume, category) {
       return qCat.includes(catLower) || qTopic.includes(catLower) || qId.includes(catLower);
     });
 
-    return filtered.length > 0 ? filtered : questions;
+    return rotateIfRefreshed(filtered.length > 0 ? filtered : questions);
   }
 
-  return questions;
+  return rotateIfRefreshed(questions);
 }
 
 
@@ -1142,15 +1149,17 @@ function evaluateAnswerLocal(question, answer, resumeContext = {}) {
     const qLower = (question || '').toLowerCase();
     let topicDirectlyAddressed = false;
 
-    if (qLower.includes('react') && (
+    if ((qLower.includes('react') || qLower.includes('web vitals') || qLower.includes('next.js') || qLower.includes('hydration')) && (
       text.toLowerCase().includes('react') || text.toLowerCase().includes('virtual dom') || 
       text.toLowerCase().includes('dom') || text.toLowerCase().includes('component') ||
+      text.toLowerCase().includes('ssr') || text.toLowerCase().includes('lcp') || text.toLowerCase().includes('hydration') ||
       text.includes('रिएक्ट') || text.includes('वर्चुअल') || text.includes('डॉम') || text.includes('reconciliation') || text.includes('diffing')
     )) {
       topicDirectlyAddressed = true;
-    } else if (qLower.includes('index') && (
+    } else if ((qLower.includes('index') || qLower.includes('locking') || qLower.includes('optimistic') || qLower.includes('hotspot') || qLower.includes('pgbouncer')) && (
       text.toLowerCase().includes('index') || text.toLowerCase().includes('database') || 
-      text.toLowerCase().includes('query') || text.toLowerCase().includes('b-tree') || text.toLowerCase().includes('read') || 
+      text.toLowerCase().includes('query') || text.toLowerCase().includes('b-tree') || text.toLowerCase().includes('read') ||
+      text.toLowerCase().includes('lock') || text.toLowerCase().includes('optimistic') || text.toLowerCase().includes('pgbouncer') ||
       text.includes('इंडेक्स') || text.includes('डेटाबेस') || text.includes('क्वेरी')
     )) {
       topicDirectlyAddressed = true;
@@ -1161,9 +1170,14 @@ function evaluateAnswerLocal(question, answer, resumeContext = {}) {
       text.includes('पाइपलाइन')
     )) {
       topicDirectlyAddressed = true;
-    } else if (qLower.includes('scale') && (
+    } else if ((qLower.includes('scale') || qLower.includes('saga') || qLower.includes('microservice') || qLower.includes('rate limit') || qLower.includes('circuit breaker') || qLower.includes('cap theorem') || qLower.includes('fanout') || qLower.includes('resume mentions') || qLower.includes('trade-offs')) && (
       text.toLowerCase().includes('scale') || text.toLowerCase().includes('traffic') || 
-      text.toLowerCase().includes('cache') || text.toLowerCase().includes('cluster') || text.includes('कैशिंग') || text.includes('रेडिस')
+      text.toLowerCase().includes('cache') || text.toLowerCase().includes('cluster') ||
+      text.toLowerCase().includes('saga') || text.toLowerCase().includes('microservice') ||
+      text.toLowerCase().includes('redis') || text.toLowerCase().includes('rate limit') ||
+      text.toLowerCase().includes('circuit breaker') || text.toLowerCase().includes('consistency') ||
+      text.toLowerCase().includes('sharding') || text.toLowerCase().includes('latency') ||
+      text.toLowerCase().includes('architecture') || text.includes('कैशिंग') || text.includes('रेडिस')
     )) {
       topicDirectlyAddressed = true;
     } else if ((qLower.includes('rag') || qLower.includes('vector') || qLower.includes('llm') || qLower.includes('inference')) && (
@@ -1652,7 +1666,22 @@ function parseSafeJson(rawText) {
   if (cleaned.startsWith('```json')) cleaned = cleaned.slice(7);
   else if (cleaned.startsWith('```')) cleaned = cleaned.slice(3);
   if (cleaned.endsWith('```')) cleaned = cleaned.slice(0, -3);
-  return JSON.parse(cleaned.trim());
+  cleaned = cleaned.trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const firstObj = cleaned.indexOf('{');
+    const lastObj = cleaned.lastIndexOf('}');
+    if (firstObj !== -1 && lastObj > firstObj) {
+      return JSON.parse(cleaned.slice(firstObj, lastObj + 1));
+    }
+    const firstArr = cleaned.indexOf('[');
+    const lastArr = cleaned.lastIndexOf(']');
+    if (firstArr !== -1 && lastArr > firstArr) {
+      return JSON.parse(cleaned.slice(firstArr, lastArr + 1));
+    }
+    throw new Error('AI response did not contain valid JSON.');
+  }
 }
 
 async function callOpenAI(prompt, apiKey) {
@@ -1724,18 +1753,21 @@ async function callGemini(prompt, apiKey, language = null) {
   return parseSafeJson(rawText);
 }
 
-async function generateQuestionsWithGemini(resume, category, apiKey, language = null) {
+async function generateQuestionsWithGemini(resume, category, apiKey, language = null, refreshSeed = 0) {
   const catLower = String(category || '').toLowerCase();
   const companyDirective = catLower.includes('tcs')
     ? `IMPORTANT COMPANY FOCUS: Generate authentic Tata Consultancy Services (TCS NQT / Ninja / Digital / Prime) interview questions covering Technical (OOPs, Java/C++, DBMS/SQL, DSA, OS/Networks), Managerial Round (MR), and HR Round tailored to the candidate resume.`
     : catLower.includes('wipro')
       ? `IMPORTANT COMPANY FOCUS: Generate authentic Wipro (Elite NLTH / Turbo / Wipro Digital) interview questions covering Technical (Java/OOPs, Core Coding, SQL HAVING/Keys, DSA, OS/Networks, Cloud/Web), Business/Project Scenario Round, and Spirit of Wipro HR Round tailored to the candidate resume.`
       : '';
+  const variationNote = Number(refreshSeed) > 0
+    ? `\nFreshness Seed #${refreshSeed}: Generate a brand-new set of fresh questions focusing on different sub-topics and real-world debugging/scenario variations than previous rounds.\n`
+    : '';
 
   const prompt = `
 You are an expert technical hiring manager at a top-tier tech firm.
 Generate 6 tailored interview questions based strictly on the candidate's resume below and chosen discipline/company focus.
-${companyDirective}
+${companyDirective}${variationNote}
 Resume Data:
 ${JSON.stringify(resume, null, 2)}
 Selected Software Field / Category: ${category}
@@ -1743,7 +1775,7 @@ Selected Software Field / Category: ${category}
 Supported fields include: Frontend Engineering, Backend & APIs, Database Engineering, System Design, DevOps & Cloud, Data Engineering, AI & Machine Learning, Cybersecurity & AppSec, Mobile App Engineering, Testing/QA & SRE, Behavioral Leadership (STAR Method), Resume Deep-Dive, TCS (All Rounds), and Wipro (All Rounds).
 
 Return a JSON object { "questions": [...] } where each item has keys:
-- id (string, e.g. "q1")
+- id (string, unique id e.g. "q_${Number(refreshSeed) || 0}_1")
 - category (string, e.g. "Frontend Engineering", "TCS Technical (DBMS & SQL)", "Wipro HR Round")
 - difficulty (string: "Medium" or "Hard")
 - topic (string)

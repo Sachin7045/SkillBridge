@@ -33,6 +33,59 @@ function validateEmail(email) {
   return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function validateIdentifier(identifier) {
+  const clean = String(identifier || '').trim();
+  if (!clean) return false;
+  if (clean.includes('@')) return validateEmail(clean);
+  return /^[a-zA-Z0-9._-]{3,40}$/.test(clean);
+}
+
+function toStorageEmail(identifier) {
+  const clean = String(identifier || '').toLowerCase().trim();
+  if (clean.includes('@')) return clean;
+  return `${clean}@skillbridge.id`;
+}
+
+async function findUserByIdentifier(rawIdentifier) {
+  const clean = String(rawIdentifier || '').toLowerCase().trim();
+  if (!clean) return null;
+
+  if (clean.includes('@')) {
+    return findUserByEmail(clean);
+  }
+
+  // Try normalized custom ID email first (e.g., sachin123 -> sachin123@skillbridge.id)
+  const syntheticMatch = await findUserByEmail(`${clean}@skillbridge.id`);
+  if (syntheticMatch) return syntheticMatch;
+
+  // Fallback: match by exact userId or email local-part in MongoDB or in-memory store
+  if (isMongoConnected()) {
+    const doc = await UserModel.findOne({
+      $or: [
+        { userId: clean },
+        { email: new RegExp(`^${clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}@`, 'i') }
+      ]
+    }).lean();
+    if (doc) {
+      return {
+        id: doc.userId,
+        email: doc.email,
+        name: doc.name,
+        passwordHash: doc.passwordHash,
+        createdAt: doc.createdAt
+      };
+    }
+  }
+
+  for (const [, userObj] of USER_DATABASE.entries()) {
+    const localPart = String(userObj.email || '').split('@')[0].toLowerCase();
+    if (String(userObj.id || '').toLowerCase() === clean || localPart === clean) {
+      return userObj;
+    }
+  }
+  return null;
+}
+
 function validatePassword(password) {
   return typeof password === 'string' && password.length >= 6;
 }
@@ -213,29 +266,31 @@ router.post('/verify-otp', async (req, res) => {
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
-    const { email, password, name } = req.body;
+    const { email, userId, identifier, password, name } = req.body;
+    const rawId = email || userId || identifier;
 
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required.' });
+    if (!rawId || !password) {
+      return res.status(400).json({ error: 'User ID or Email and password are required.' });
     }
-    if (!validateEmail(email)) {
-      return res.status(400).json({ error: 'Please provide a valid email address.' });
+    if (!validateIdentifier(rawId)) {
+      return res.status(400).json({ error: 'Please provide a valid Email or User ID (min 3 letters/numbers).' });
     }
     if (!validatePassword(password)) {
       return res.status(400).json({ error: 'Password must be at least 6 characters in length.' });
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = toStorageEmail(rawId);
     const existing = await findUserByEmail(normalizedEmail);
     if (existing) {
-      return res.status(409).json({ error: 'An account with this email address already exists.' });
+      return res.status(409).json({ error: 'An account with this User ID or Email already exists.' });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    const cleanId = String(rawId).toLowerCase().trim();
     const newUser = {
       id: `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       email: normalizedEmail,
-      name: name ? String(name).trim() : formatNameFromEmail(normalizedEmail),
+      name: (name && String(name).trim()) ? String(name).trim() : formatNameFromEmail(cleanId),
       passwordHash: hashedPassword,
       createdAt: new Date().toISOString()
     };
@@ -245,7 +300,7 @@ router.post('/register', async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: 'User registered successfully.',
+      message: 'Account created and signed in successfully.',
       token,
       user: { id: newUser.id, email: newUser.email, name: newUser.name }
     });
@@ -258,22 +313,22 @@ router.post('/register', async (req, res) => {
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
-    const { email, password, name } = req.body;
+    const { email, userId, identifier, password, name } = req.body;
+    const rawId = email || userId || identifier;
 
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required.' });
+    if (!rawId || !password) {
+      return res.status(400).json({ error: 'User ID / Email and password are required.' });
     }
 
-    const normalizedEmail = String(email).toLowerCase().trim();
-    const user = await findUserByEmail(normalizedEmail);
+    const user = await findUserByIdentifier(rawId);
 
     if (!user) {
-      return res.status(401).json({ error: 'Invalid email or password.' });
+      return res.status(401).json({ error: 'Invalid User ID / Email or password.' });
     }
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
-      return res.status(401).json({ error: 'Invalid email or password.' });
+      return res.status(401).json({ error: 'Invalid User ID / Email or password.' });
     }
 
     if (name && String(name).trim().length > 0) {
@@ -284,7 +339,7 @@ router.post('/login', async (req, res) => {
     const token = generateToken({ id: user.id, email: user.email, name: user.name });
     return res.json({
       success: true,
-      message: 'Authentication successful.',
+      message: 'Signed in successfully.',
       token,
       user: { id: user.id, email: user.email, name: user.name }
     });

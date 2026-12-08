@@ -74,7 +74,7 @@ export default function AuthModal({
 
     setIsLoading(true);
     try {
-      const data = await verifyOtpApi(email.trim(), otp.trim(), password);
+      const data = await verifyOtpApi(email.trim(), otp.trim());
       onAuthSuccess({ token: data.token, user: data.user });
       onClose();
     } catch (err) {
